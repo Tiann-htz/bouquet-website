@@ -160,7 +160,7 @@ export default function LetterPages({ children }) {
 
   return (
     <>
-      <div className="letter-stack w-full" data-single={pages === 1}>
+      <div className="letter-stack w-full [container-type:inline-size]" data-single={pages === 1}>
         <div
           className="grid"
           style={stackStyle}
@@ -197,10 +197,10 @@ export default function LetterPages({ children }) {
                       : `transform ${isLeaving ? FLY_MS : SETTLE_MS}ms ${EASE}, opacity 300ms ease`,
                 }}
               >
-                <div className="overflow-hidden">
+                <div className="-mx-2 -my-2 overflow-hidden px-2 py-2">
                   <div
                     ref={i === 0 ? flowRef : null}
-                    className="max-h-[calc(78dvh-6.5rem)] pb-1 [&>div]:break-inside-avoid"
+                    className="max-h-[calc(78dvh-6.5rem)] pb-2 pt-1 [overflow-wrap:anywhere] [word-break:break-word] [&>div]:break-inside-avoid"
                     style={{
                       columnCount: 1,
                       columnGap: GAP,

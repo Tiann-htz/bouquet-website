@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
-import { motion, MotionConfig } from "framer-motion";
+import { AnimatePresence, motion, MotionConfig, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import Bouquet from "@/components/Bouquet";
 import AnimatedEnvelope from "@/components/AnimatedEnvelope";
 import { Background, BACKGROUNDS } from "@/components/Backgrounds";
 import LetterPages from "@/components/LetterPages";
-import { Gift, Mic } from "lucide-react";
+import { Gift, Mic, X } from "lucide-react";
 import Button3D from "@/components/Button3D";
 import { MUSIC, ENVELOPES } from "@/lib/data";
 
@@ -122,7 +123,7 @@ function ViewInner({ data }) {
         >
               {/* 1. Who it is for (the handwritten title stays as it was) */}
               <div className={`transition-opacity duration-300 ${opening ? "opacity-0" : "opacity-100"}`}>
-                <p className="font-script text-4xl text-rose-700">
+                <p className="font-script text-[clamp(1.75rem,9vw,2.25rem)] leading-[1.3] text-balance text-rose-700 [overflow-wrap:anywhere]">
                   {data.to ? `For you, ${data.to}` : "You have a bouquet"}
                 </p>
                 {data.from && (
@@ -211,9 +212,9 @@ function ViewInner({ data }) {
                       className="w-full"
                     >
                       <LetterPages>
-                      {data.to && <p className="font-[family-name:var(--font-letter)] text-4xl">Dear {data.to},</p>}
+                      {data.to && <p className="font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance">Dear {data.to},</p>}
                       {data.letter?.trim() && (
-                        <p className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-letter)] text-3xl leading-normal">{data.letter}</p>
+                        <p className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-letter)] text-[clamp(1.25rem,7.6cqw,1.875rem)] leading-[1.55]">{data.letter}</p>
                       )}
                       {data.voice && (
                         <div className="mt-5">
@@ -232,7 +233,7 @@ function ViewInner({ data }) {
                           />
                         </div>
                       )}
-                      {data.from && <p className="mt-5 text-right font-[family-name:var(--font-letter)] text-4xl">— {data.from}</p>}
+                      {data.from && <p className="mt-5 text-right font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance">— {data.from}</p>}
                       </LetterPages>
                     </motion.div>
                   </>
@@ -277,48 +278,193 @@ const POLAROID_SLOTS = {
   ],
 };
 
+// The white frame around a photo: 6% padding on the sides and top, 20% at the bottom (all % of the frame's width).
+// So the photo is 88% of the frame's width, and the frame's height is width * (0.88 / ratio + 0.26).
+const PHOTO_SHARE = 0.88;
+const FRAME_EXTRA = 0.26;
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
 function PolaroidPhotos({ photos, show }) {
   const list = photos.slice(0, 4);
   const slots = POLAROID_SLOTS[list.length];
+  const [ratios, setRatios] = useState({}); // photo url -> width / height of the real photo
+  const [openIndex, setOpenIndex] = useState(null); // which photo is enlarged
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const closeViewer = useCallback(() => setOpenIndex(null), []);
+  const openSrc = openIndex === null ? null : list[openIndex];
+
   return (
     <>
       {list.map((src, i) => (
-        <Polaroid key={src} src={src} index={i} slot={slots[i]} show={show} />
+        <Polaroid
+          key={src}
+          src={src}
+          index={i}
+          slot={slots[i]}
+          show={show}
+          ratio={ratios[src]}
+          onRatio={(r) => setRatios((prev) => (prev[src] === r ? prev : { ...prev, [src]: r }))}
+          onOpen={() => setOpenIndex(i)}
+        />
       ))}
+      {/* Rendered in <body> so the blur covers the whole screen (no parent transform can trap a fixed layer). */}
+      {mounted &&
+        createPortal(
+          <AnimatePresence>
+            {openSrc && <PhotoViewer key={openSrc} src={openSrc} index={openIndex} ratio={ratios[openSrc] || 1} onClose={closeViewer} />}
+          </AnimatePresence>,
+          document.body,
+        )}
     </>
   );
 }
 
 // One polaroid. It stays invisible until the image has loaded and the letter is showing, then settles into its tilt,
 // one after the other. Only opacity and transform animate (light for phones); reduced motion keeps just the fade.
+// The frame takes the shape of the real photo (long, wide or square), so nothing is cut off. Every shape gets about
+// the same area, so a long photo is not huge and a wide one is not tiny. Tapping it opens the big view (PhotoViewer).
 // The outer div only positions it (centered on the slot); the figure inside is what animates.
-function Polaroid({ src, index, slot, show }) {
+function Polaroid({ src, index, slot, show, ratio, onRatio, onOpen }) {
   const [loaded, setLoaded] = useState(false);
+  const imgRef = useRef(null);
+  const r = ratio || 1;
+
+  const handleLoad = useCallback(
+    (img) => {
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      onRatio(img.naturalWidth / img.naturalHeight);
+      setLoaded(true);
+    },
+    [onRatio],
+  );
+  // a photo that was already cached can finish loading before React attaches onLoad
+  useEffect(() => {
+    if (imgRef.current?.complete) handleLoad(imgRef.current);
+  }, [handleLoad]);
+
+  // size: same area for every shape, then keep the whole frame inside the stage
+  const w = slot.w * clamp(Math.sqrt(r), 0.82, 1.18);
+  const h = w * (PHOTO_SHARE / r + FRAME_EXTRA);
+  const x = clamp(slot.x, w / 2 + 1, 99 - w / 2);
+  const y = clamp(slot.y, h / 2 + 1, 99 - h / 2);
+  const ready = loaded && show;
+
   return (
     <div
       className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
-      style={{ left: `${slot.x}%`, top: `${slot.y}%`, width: `${slot.w}%` }}
+      style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, pointerEvents: ready ? "auto" : "none" }}
     >
       <motion.figure
+        role="button"
+        tabIndex={ready ? 0 : -1}
+        aria-label={`Open photo ${index + 1}`}
+        onClick={onOpen}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpen();
+          }
+        }}
         initial={{ opacity: 0, scale: 0.8, y: 18, rotate: slot.r * 2 }}
-        animate={
-          loaded && show
-            ? { opacity: 1, scale: 1, y: 0, rotate: slot.r }
-            : { opacity: 0, scale: 0.8, y: 18, rotate: slot.r * 2 }
-        }
+        animate={ready ? { opacity: 1, scale: 1, y: 0, rotate: slot.r } : { opacity: 0, scale: 0.8, y: 18, rotate: slot.r * 2 }}
         whileHover={{ scale: 1.05, rotate: 0, transition: { duration: 0.2, delay: 0 } }}
+        whileTap={{ scale: 0.97, transition: { duration: 0.1, delay: 0 } }}
         transition={{ duration: 0.6, delay: 0.3 + index * 0.25, ease: "easeOut" }}
-        className="relative bg-white p-[6%] pb-[20%] shadow-[0_8px_18px_rgba(90,40,60,0.22),0_1px_3px_rgba(90,40,60,0.2)]"
+        className="relative cursor-zoom-in bg-white p-[6%] pb-[20%] shadow-[0_8px_18px_rgba(90,40,60,0.22),0_1px_3px_rgba(90,40,60,0.2)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-rose-400"
       >
         <img
+          ref={imgRef}
           src={src}
           alt={`Photo ${index + 1}`}
           decoding="async"
-          onLoad={() => setLoaded(true)}
-          className="aspect-square w-full object-cover"
+          onLoad={(e) => handleLoad(e.currentTarget)}
+          style={{ aspectRatio: r }}
+          className="block w-full object-cover"
         />
       </motion.figure>
     </div>
+  );
+}
+
+// The big view: the page behind goes soft and blurred while the polaroid floats in the middle, in focus.
+// Moving the pointer (or a finger) over it tilts it in 3D with a little shine. Tap outside, press Esc or the X to close.
+function PhotoViewer({ src, index, ratio, onClose }) {
+  const reduce = useReducedMotion();
+  const mx = useMotionValue(0); // pointer position inside the photo, -0.5 .. 0.5
+  const my = useMotionValue(0);
+  const spring = { stiffness: 180, damping: 18, mass: 0.6 };
+  const rotY = useSpring(useTransform(mx, [-0.5, 0.5], [-11, 11]), spring);
+  const rotX = useSpring(useTransform(my, [-0.5, 0.5], [9, -9]), spring);
+  const glare = useMotionTemplate`radial-gradient(circle at ${useTransform(mx, [-0.5, 0.5], ["15%", "85%"])} ${useTransform(my, [-0.5, 0.5], ["10%", "90%"])}, rgba(255,255,255,0.38), rgba(255,255,255,0) 55%)`;
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+
+  function move(e) {
+    if (reduce) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    mx.set(clamp((e.clientX - rect.left) / rect.width - 0.5, -0.5, 0.5));
+    my.set(clamp((e.clientY - rect.top) / rect.height - 0.5, -0.5, 0.5));
+  }
+  function rest() {
+    mx.set(0);
+    my.set(0);
+  }
+
+  // as wide as the screen allows, but never taller than the screen (the frame is width * k tall)
+  const k = PHOTO_SHARE / ratio + FRAME_EXTRA;
+  const width = `min(88vw, 34rem, calc(82dvh / ${k.toFixed(4)}))`;
+
+  return (
+    <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Photo ${index + 1}`}
+      className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-rose-950/35 p-4 backdrop-blur-xl"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.25 }}
+      onClick={onClose}
+    >
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close photo"
+        className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white/80 text-rose-900 shadow-md backdrop-blur transition-transform hover:scale-105"
+      >
+        <X size={20} aria-hidden="true" />
+      </button>
+      <motion.div
+        style={{ width }}
+        initial={{ opacity: 0, scale: 0.6, y: 50, rotate: -9 }}
+        animate={{ opacity: 1, scale: 1, y: 0, rotate: -2 }}
+        exit={{ opacity: 0, scale: 0.85, y: 24, rotate: -6 }}
+        transition={{ type: "spring", stiffness: 240, damping: 22 }}
+        className="cursor-default"
+        onClick={(e) => e.stopPropagation()}
+        onPointerMove={move}
+        onPointerLeave={rest}
+        onPointerUp={(e) => e.pointerType === "touch" && rest()}
+      >
+        <motion.figure
+          style={reduce ? undefined : { rotateX: rotX, rotateY: rotY, transformPerspective: 900 }}
+          className="relative overflow-hidden bg-white p-[6%] pb-[20%] shadow-[0_30px_70px_-10px_rgba(40,10,30,0.65),0_4px_14px_rgba(40,10,30,0.3)]"
+        >
+          <img src={src} alt={`Photo ${index + 1}`} style={{ aspectRatio: ratio }} className="block w-full object-cover" draggable={false} />
+          {!reduce && <motion.div aria-hidden="true" style={{ background: glare }} className="pointer-events-none absolute inset-0" />}
+        </motion.figure>
+      </motion.div>
+    </motion.div>
   );
 }
 
