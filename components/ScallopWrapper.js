@@ -46,7 +46,7 @@ function Sheet({ d, fill, edge, mode = "down", streak = true, r = 8, ew = 3 }) {
       <path d={d} fill={edge} stroke={edge} strokeWidth={r + ew * 2} />
       <path d={d} fill={fill} stroke={fill} strokeWidth={r} />
       {streak && <path d={d} fill="url(#scl-streak)" />}
-      {mode !== "none" && <path d={d} fill={`url(#scl-${mode})`} />}
+      {mode !== "none" && <path d={d} fill={`url(#scl-${mode})`} />} 
     </g>
   );
 }

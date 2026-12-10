@@ -42,3 +42,5 @@ next-env.d.ts
 
 # logs
 dev.log
+.vercel
+.env*.local

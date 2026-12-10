@@ -156,15 +156,24 @@ Every flower has views: `front`, `left`, `right`, `side` (prop `view`), drawn as
 - [x] Music picker in `/create` with preview, and a player on `/view`
 - [x] Music starts only after the recipient's first tap (browser autoplay rule)
 
-## Phase 11: Database (Supabase)
-- [ ] Create Supabase project, add env vars
-- [ ] Save the bouquet, short link `/view/[id]`
-- [ ] Photo upload (Supabase Storage): limit count and size, compress before upload, show on card/bouquet page
-- [ ] Photo reveal animation on `/view` (moved from Phase 9; light, respect reduced motion)
-- [ ] Record / upload voice message
+## Phase 11: Storage (Vercel Blob, no database)
+Why: Supabase free pauses after about 7 days of low activity; Vercel Blob Hobby is free with a hard cap (1 GB storage, 10 GB transfer per month; past the cap it blocks for 30 days, it never charges). Hobby is for personal, non-commercial use.
+- [x] Create the Blob store in the Vercel project (public, sin1), connect it, link the folder (`vercel link`) and pull env (`vercel env pull`). Note: `BLOB_READ_WRITE_TOKEN` is Sensitive (cannot be read or pulled), so uploads go through our own server route and local dev uses OIDC (`BLOB_STORE_ID` + `VERCEL_OIDC_TOKEN` in `.env.local`, re-run `vercel env pull .env.local --environment=preview` when it expires); never commit or paste tokens
+- [x] Save the bouquet as a small JSON blob with a short random id, short link `/view/[id]` (keep the old encoded link working)
+- [ ] (built, still has issues the user will list: fix AFTER Phase 12) Photo upload (client upload to Vercel Blob): limit count and size, compress before upload, server-side check of type and size, show on card/bouquet page
+- [x] Photo reveal animation on `/view` (moved from Phase 9; light, respect reduced motion)
+- [x] (built + API tested; mic recording tested by the user in a real browser) Record / upload voice message (low bitrate, max length, size limit)
 
 ## Phase 12: Sending and finish
-- [ ] Email sending (Resend)
-- [ ] QR download as image
+- [x] Email sending (Resend)
+- [x] QR download as image
+- [x] Deploy to Vercel
+
+## Phase 13: UI polish and final test
+- [ ] UI polish: clean up and organize the layout of `/create` and `/view`
+- [ ] Smoother animations and page/step transitions (light for phones, respect reduced motion)
+- [ ] Cute 3D-style buttons
+- [ ] Proper, nicer text font for the letter
+- [ ] Button sounds (short, soft, with a way to mute)
+- [ ] Loader button while working (saving, sending email) that morphs into a success state when done
 - [ ] Final test of the whole flow on phone and desktop
-- [ ] Deploy to Vercel

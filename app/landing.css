@@ -1,0 +1,29 @@
+/* Landing page only: floating details around the hero. CSS transform + opacity, no JS. */
+.float-bit {
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
+  animation: float-bit var(--dur, 7s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+@keyframes float-bit {
+  from { transform: translateY(0) rotate(var(--rot, 0deg)); }
+  to { transform: translateY(-14px) rotate(calc(var(--rot, 0deg) + 8deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-bit {
+    animation: none;
+    will-change: auto;
+    transform: rotate(var(--rot, 0deg));
+  }
+}
+
+/* FAQ: rotate the plus into a cross when open. */
+.faq-item > summary {
+  list-style: none;
+}
+.faq-item > summary::-webkit-details-marker {
+  display: none;
+}
+.faq-item[open] .faq-plus {
+  transform: rotate(45deg);
+}

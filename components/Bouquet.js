@@ -20,7 +20,7 @@ import { WrapperDefs, WrapperBack, WrapperFront, Bow } from "@/components/Wrappe
 // Flower slots follow the arrangement approved in /lab "Bouquet preview" (first flower = center top).
 // x, y = head center. tilt = lean in degrees. view = facing.
 const SLOTS = [
-  { x: 150, y: 96, tilt: 0, view: "front" },
+  { x: 150, y: 114, tilt: 0, view: "front" },
   { x: 98, y: 152, tilt: -16, view: "left" },
   { x: 202, y: 146, tilt: 16, view: "right" },
   { x: 150, y: 200, tilt: 0, view: "front" },
@@ -29,6 +29,25 @@ const SLOTS = [
   { x: 200, y: 226, tilt: 10, view: "front" },
 ];
 export const MAX_SLOTS = SLOTS.length;
+
+// Boat and pleated wrappers have a lower rim: flowers move down, fillers shrink toward the gather point.
+const SLOT_FIT = {
+  boat: { dyTop: 38, dyBottom: 22, sx: 0.95 },
+  pleated: { dyTop: 42, dyBottom: 24, sx: 0.78 },
+};
+const FILLER_FIT = { boat: 0.74, pleated: 0.68 };
+const SLOT_TOP = 114;
+const SLOT_SPAN = 112;
+function fitSlot(slot, style) {
+  const f = SLOT_FIT[style];
+  if (!f) return slot;
+  const t = (slot.y - SLOT_TOP) / SLOT_SPAN;
+  return {
+    ...slot,
+    x: 150 + (slot.x - 150) * f.sx,
+    y: slot.y + f.dyTop + (f.dyBottom - f.dyTop) * t,
+  };
+}
 
 const VARIANTS = ["gentle", "s", "right", "left"];
 const GATHER = [150, 305];
@@ -62,15 +81,20 @@ function Bouquet({
   animate = false,
   play = true, // animated bouquet only: false = heads stay hidden, true = the bloom starts
   className = "",
+  showWrapper = true, // false = no wrapper paper (used by the picker thumbnails in /create)
+  showBow = true, // false = no ribbon bow
+  crop = null, // optional viewBox string to zoom into one part (picker thumbnails)
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   // fillers: true = all five (default), or an array of FILLER_TYPES ids, or false/[] = none
   const fillerIds = fillers === true ? FILLER_TYPES.map((f) => f.id) : Array.isArray(fillers) ? fillers : [];
   const has = (id) => fillerIds.includes(id);
+  const fk = showWrapper ? FILLER_FIT[wrapperStyle] : null;
+  const fillerFit = fk ? `translate(150 290) scale(${fk}) translate(-150 -290)` : undefined;
   const items = flowers.slice(0, SLOTS.length).map((f, i) => ({
     ...f,
     i,
-    slot: SLOTS[i],
+    slot: showWrapper ? fitSlot(SLOTS[i], wrapperStyle) : SLOTS[i],
     seed: i * 3 + 1,
     variant: VARIANTS[i % VARIANTS.length],
   }));
@@ -79,7 +103,7 @@ function Bouquet({
   const wide = !!Animal;
   const W = wide ? 345 : 300;
   const H = 400;
-  const viewBox = `0 0 ${W} ${H}`;
+  const viewBox = crop || `0 0 ${W} ${H}`;
 
   const defs = (
     <defs>
@@ -90,10 +114,10 @@ function Bouquet({
   // wrapper back + fillers + every stem with its leaves (everything that sits UNDER the flower heads)
   const back = (
     <>
-      <WrapperBack wrapper={wrapper} style={wrapperStyle} />
+      {showWrapper && <WrapperBack wrapper={wrapper} style={wrapperStyle} />}
 
       {fillerIds.length > 0 && (
-        <g>
+        <g transform={fillerFit}>
           {has("babysbreath") && [
             { x: 146, r: -38, s: 0.52, seed: 1 },
             { x: 154, r: 36, s: 0.52, seed: 2 },
@@ -174,8 +198,8 @@ function Bouquet({
   // wrapper front + bow + hearts + animal (everything that sits OVER the flower heads)
   const front = (
     <>
-      <WrapperFront uid={uid} wrapper={wrapper} style={wrapperStyle} />
-      <Bow uid={uid} ribbon={ribbon} style={ribbonStyle} />
+      {showWrapper && <WrapperFront uid={uid} wrapper={wrapper} style={wrapperStyle} />}
+      {showBow && <Bow uid={uid} ribbon={ribbon} style={ribbonStyle} />}
 
       {hearts &&
         HEARTS.map((h, i) => (
