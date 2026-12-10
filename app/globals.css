@@ -33,6 +33,55 @@ body {
   @apply w-full rounded-xl border border-rose-200 bg-white/80 px-4 py-3 outline-none focus:border-rose-400 focus:ring-2 focus:ring-rose-200;
 }
 
+/* Letter card that reads as real paper: a warm cream sheet with grain, two soft fold creases (a letter folded in three),
+   and a second sheet peeking out underneath.
+   .letter-stack holds the sheet underneath, .letter-paper is the sheet you read. */
+.letter-stack {
+  position: relative;
+  isolation: isolate;
+}
+.letter-stack::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #f7f2e8;
+  border-radius: 3px 6px 4px 5px;
+  rotate: 2deg;
+  transform-origin: 15% 95%;
+  box-shadow: 0 8px 18px rgba(60, 50, 40, 0.2);
+}
+.letter-paper {
+  position: relative;
+  will-change: transform;
+  color: #2b2520;
+  background-color: #fffefb;
+  background-image:
+    linear-gradient(to bottom, transparent calc(33.33% - 10px), rgba(120, 100, 70, 0.04) calc(33.33% - 1px), rgba(120, 100, 70, 0.14) 33.33%, rgba(255, 255, 255, 0.8) calc(33.33% + 1px), transparent calc(33.33% + 10px)),
+    linear-gradient(to bottom, transparent calc(66.66% - 10px), rgba(120, 100, 70, 0.04) calc(66.66% - 1px), rgba(120, 100, 70, 0.14) 66.66%, rgba(255, 255, 255, 0.8) calc(66.66% + 1px), transparent calc(66.66% + 10px)),
+    radial-gradient(ellipse at center, transparent 55%, rgba(130, 105, 65, 0.09) 100%),
+    url("/paper-noise.svg");
+  border-radius: 3px 5px 3px 6px / 5px 3px 6px 3px;
+  box-shadow:
+    0 14px 30px rgba(60, 50, 40, 0.22),
+    0 2px 4px rgba(0, 0, 0, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    inset 0 0 24px rgba(150, 125, 80, 0.07);
+}
+
+/* the cards behind the top one get a lighter shadow */
+.letter-paper[data-top="false"] {
+  box-shadow:
+    0 6px 14px rgba(60, 50, 40, 0.16),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+    inset 0 0 24px rgba(150, 125, 80, 0.07);
+}
+/* the loose sheet peeking out underneath is only needed while the letter is a single card */
+.letter-stack[data-single="false"]::before {
+  display: none;
+}
+
+
 /* Bouquet bloom (CSS only, runs on the compositor). Heads stay hidden until the bouquet gets .bloom-play. */
 .bloom-head {
   opacity: 0.01;
@@ -83,5 +132,149 @@ body {
   }
   .bg-heart-sway {
     animation: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Cute 3D buttons. A soft glossy face sits on a solid "lip" that
+   squashes when pressed. Same class names for <a>, <Link> and <button>.
+   Variants: btn3d-pink (main action), btn3d-white (secondary).
+   Sizes: btn3d-sm, default, btn3d-lg. Round icon button: btn3d-icon.
+------------------------------------------------------------------- */
+/* Plain CSS like .btn above. To override padding or width in a page, use Tailwind important utilities (!px-5). */
+.btn3d {
+  --face: #f43f7a;
+  --face-hi: #ff7aa6;
+  --lip: #b8164f;
+  --glow: rgba(184, 22, 79, 0.45);
+  --ink: #ffffff;
+  --lip-h: 5px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.7rem;
+  border: 0;
+  border-radius: 999px;
+  font-family: var(--font-ui), system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(180deg, var(--face-hi) 0%, var(--face) 62%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.07),
+    0 var(--lip-h) 0 var(--lip),
+    0 calc(var(--lip-h) + 8px) 16px -4px var(--glow);
+  transition:
+    transform 0.14s cubic-bezier(0.3, 1.7, 0.5, 1),
+    box-shadow 0.14s ease-out;
+}
+/* Glossy highlight on the top half. */
+.btn3d::before {
+  content: "";
+  position: absolute;
+  inset: 3px 16% auto 16%;
+  height: 38%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.btn3d > * {
+  position: relative;
+}
+.btn3d svg {
+  width: 1.1em;
+  height: 1.1em;
+  flex-shrink: 0;
+}
+
+.btn3d-white {
+  --face: #ffffff;
+  --face-hi: #ffffff;
+  --lip: #f3b3c9;
+  --glow: rgba(214, 90, 140, 0.3);
+  --ink: #be1858;
+  box-shadow:
+    inset 0 0 0 2px #fde1ea,
+    inset 0 -3px 0 rgba(244, 63, 122, 0.06),
+    0 var(--lip-h) 0 var(--lip),
+    0 calc(var(--lip-h) + 8px) 16px -4px var(--glow);
+}
+.btn3d-white::before {
+  background: linear-gradient(180deg, rgba(255, 214, 230, 0.55), rgba(255, 255, 255, 0));
+  inset: 4px 18% auto 18%;
+  height: 34%;
+}
+
+.btn3d-sm {
+  --lip-h: 4px;
+  padding: 0.5rem 1.15rem;
+  font-size: 0.875rem;
+}
+.btn3d-lg {
+  --lip-h: 6px;
+  padding: 1rem 2.2rem;
+  font-size: 1.15rem;
+}
+.btn3d-icon {
+  width: 2.9rem;
+  height: 2.9rem;
+  padding: 0;
+}
+.btn3d-icon svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+@media (hover: hover) {
+  .btn3d:not(:disabled):not([aria-disabled="true"]):hover {
+    --lip-h: 7px;
+    transform: translateY(-2px);
+  }
+}
+.btn3d:not(:disabled):not([aria-disabled="true"]):active {
+  --lip-h: 1px;
+  transform: translateY(4px);
+  transition-duration: 0.06s;
+}
+.btn3d:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 6px rgba(244, 63, 122, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.5),
+    0 var(--lip-h) 0 var(--lip);
+}
+
+.btn3d:disabled,
+.btn3d[aria-disabled="true"] {
+  --face: #efe3e8;
+  --face-hi: #f6edf1;
+  --lip: #d9c3cd;
+  --glow: transparent;
+  --ink: #a58996;
+  cursor: not-allowed;
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.04),
+    0 var(--lip-h) 0 var(--lip);
+}
+.btn3d:disabled::before,
+.btn3d[aria-disabled="true"]::before {
+  opacity: 0.4;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .btn3d {
+    transition: none;
   }
 }

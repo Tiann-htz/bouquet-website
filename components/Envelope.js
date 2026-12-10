@@ -95,19 +95,47 @@ export function EnvelopeBack({ p }) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Letter card: soft rounded card with a double border. Origin = centre of the card.
+// Letter card: the SAME paper as the real letter card in the bouquet view (.letter-paper in app/globals.css):
+// #fffefb base, two soft fold creases at 1/3 and 2/3, a warm vignette toward the edges, paper grain, a white inner
+// edge and a warm gray shadow (not tinted by the envelope color). Origin = centre of the card.
 export function LetterCard({ p, y = 0 }) {
   const w = 244;
   const h = 152;
+  const x0 = -w / 2;
+  const y0 = -h / 2;
+  const rx = 4;
+  const crease = (t) => y0 + h * t - 10; // 20 units tall band centred on the fold
   return (
     <g transform={`translate(0 ${f2(y)})`}>
-      <rect x={-w / 2 + 2} y={-h / 2 + 3} width={w} height={h} rx="10" fill={p.rim} opacity="0.14" />
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="10" fill={mix(p.pale, "#ffffff", 0.6)} />
-      <path d={`M${-w / 2 + 10} ${-h / 2}H${w / 2 - 10}Q${w / 2} ${-h / 2} ${w / 2} ${-h / 2 + 10}V${-h / 2 + 24}H${-w / 2}V${-h / 2 + 10}Q${-w / 2} ${-h / 2} ${-w / 2 + 10} ${-h / 2}Z`} fill="#ffffff" opacity="0.5" />
-      <path d={`M${-w / 2} ${h / 2 - 22}H${w / 2}V${h / 2 - 10}Q${w / 2} ${h / 2} ${w / 2 - 10} ${h / 2}H${-w / 2 + 10}Q${-w / 2} ${h / 2} ${-w / 2} ${h / 2 - 10}Z`} fill={p.light} opacity="0.3" />
-      <rect x={-w / 2 + 9} y={-h / 2 + 9} width={w - 18} height={h - 18} rx="6" fill="none" stroke={p.light} strokeWidth="1.6" />
-      <rect x={-w / 2 + 9} y={-h / 2 + 9} width={w - 18} height={h - 18} rx="6" fill="none" stroke={p.pale} strokeWidth="0.6" strokeOpacity="0.9" transform="translate(-0.7 -0.7)" />
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx="10" fill="none" stroke={p.rim} strokeWidth="0.9" strokeOpacity="0.6" />
+      <defs>
+        <clipPath id="lc-clip">
+          <rect x={x0} y={y0} width={w} height={h} rx={rx} />
+        </clipPath>
+        <linearGradient id="lc-fold" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#786446" stopOpacity="0" />
+          <stop offset="0.45" stopColor="#786446" stopOpacity="0.04" />
+          <stop offset="0.5" stopColor="#786446" stopOpacity="0.14" />
+          <stop offset="0.55" stopColor="#ffffff" stopOpacity="0.8" />
+          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
+        <radialGradient id="lc-vig" cx="0.5" cy="0.5" r="0.7071">
+          <stop offset="0.55" stopColor="#826941" stopOpacity="0" />
+          <stop offset="1" stopColor="#826941" stopOpacity="0.09" />
+        </radialGradient>
+        <pattern id="lc-grain" width="240" height="240" patternUnits="userSpaceOnUse">
+          <image href="/paper-noise.svg" width="240" height="240" />
+        </pattern>
+      </defs>
+      <rect x={x0 + 1.5} y={y0 + 3.5} width={w} height={h} rx={rx} fill="#3c3228" opacity="0.2" />
+      <rect x={x0} y={y0} width={w} height={h} rx={rx} fill="#fffefb" />
+      <g clipPath="url(#lc-clip)">
+        <rect x={x0} y={crease(1 / 3)} width={w} height="20" fill="url(#lc-fold)" />
+        <rect x={x0} y={crease(2 / 3)} width={w} height="20" fill="url(#lc-fold)" />
+        <rect x={x0} y={y0} width={w} height={h} fill="url(#lc-vig)" />
+        <rect x={x0} y={y0} width={w} height={h} fill="url(#lc-grain)" />
+      </g>
+      <rect x={x0 + 0.5} y={y0 + 0.5} width={w - 1} height={h - 1} rx={rx} fill="none" stroke="#ffffff" strokeOpacity="0.55" strokeWidth="1" />
+      <rect x={x0} y={y0} width={w} height={h} rx={rx} fill="none" stroke="#3c3228" strokeWidth="0.5" strokeOpacity="0.1" />
     </g>
   );
 }

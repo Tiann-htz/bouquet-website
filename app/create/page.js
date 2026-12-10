@@ -1,21 +1,28 @@
 ﻿"use client";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { QRCodeSVG } from "qrcode.react";
+import { Camera, Check, CircleCheck, Copy, Download, ExternalLink, Info, LoaderCircle, Mail, Music, Share2, VolumeX, X } from "lucide-react";
+import Image from "next/image";
+import Button3D from "@/components/Button3D";
+import { QRCodeCanvas } from "qrcode.react";
 import { motion, useReducedMotion } from "framer-motion";
 import ClientBouquet from "@/components/ClientBouquet";
 import { FILLER_TYPES } from "@/components/Bouquet";
 import { Background, BACKGROUNDS } from "@/components/Backgrounds";
 import Envelope from "@/components/Envelope";
 import { WRAPPER_STYLES, RIBBON_STYLES } from "@/components/Wrapper";
+import { compressPhoto, uploadPhoto } from "@/lib/photos";
+import VoiceRecorder from "@/components/VoiceRecorder";
+import { FlowerThumb, FillerThumb, WrapperThumb, RibbonThumb } from "@/components/PartThumbs";
+import { MAX_PHOTOS } from "@/lib/sanitize";
 import { encodeBouquet } from "@/lib/encode";
+import { SITE_NAME } from "@/lib/site";
 import {
   FLOWER_TYPES,
   FLOWER_COLORS,
   MAX_FLOWERS,
   WRAPPERS,
   RIBBONS,
-  CARDS,
   MUSIC,
   MUSIC_GROUPS,
   ENVELOPES,
@@ -28,22 +35,97 @@ const STEPS = ["Bouquet", "Letter", "Names", "Look", "Music", "Send"];
 const LAST = STEPS.length - 1;
 // The sticky preview on phones only shows on the steps that change how it looks.
 const PREVIEW_STEPS = [0, 3];
+// The Bouquet step shows one part at a time, so the desktop screen never needs scrolling.
+const PARTS = ["Wrapper", "Flowers", "Fillers", "Ribbon", "Extras"];
+const PART_TITLES = ["Choose the wrapper", "Pick your flowers", "Add some fillers", "Pick a ribbon", "Any extras?"];
+const MIN_FLOWERS = 3;
 
-function Section({ title, hint, children }) {
+function Section({ title, hint, className = "", footer, bare, children }) {
   return (
-    <div className="rounded-2xl bg-white/70 p-4 shadow-sm ring-1 ring-rose-200/60">
-      <h3 className="font-serif text-lg font-bold text-rose-900">{title}</h3>
+    <div className={bare ? className : `rounded-3xl bg-white/80 p-5 shadow-[0_4px_0_#f9c5d8] ring-1 ring-rose-200/70 ${className}`}>
+      {title && (
+        <h3 className={`font-[family-name:var(--font-ui)] font-semibold text-rose-900 ${bare ? "text-lg" : "text-xl"}`}>{title}</h3>
+      )}
       {hint && <p className="mt-0.5 text-sm text-rose-900/70">{hint}</p>}
-      <div className="mt-3 flex flex-col gap-3">{children}</div>
+      <div className={`${title || hint ? "mt-3 " : ""}flex flex-col gap-3`}>{children}</div>
+      {footer && <div className="mt-4 hidden border-t border-rose-200/70 pt-4 md:block">{footer}</div>}
     </div>
   );
 }
 
 function Chip({ active, onClick, children }) {
   return (
-    <button onClick={onClick} aria-pressed={!!active} className={`btn ${active ? "btn-primary" : "btn-ghost"} !px-4 !py-2`}>
+    <Button3D size="sm" variant={active ? "pink" : "white"} onClick={onClick} aria-pressed={!!active}>
       {children}
+    </Button3D>
+  );
+}
+
+const TILE_GRID = "grid grid-cols-[repeat(auto-fill,minmax(5.25rem,1fr))] gap-2.5 md:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] 2xl:gap-4";
+const TILE_GRID_SM = "grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2.5 md:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] md:gap-3 2xl:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] 2xl:gap-4";
+const FLOWER_COLOR_NAMES = {
+  // The first (default) color of a flower has no color word: it is just "Rose" / "Tulip".
+  // (A "Red Tulip" tile looks pink on screen and confuses people.)
+  "#e11d48": "",
+  "#f43f5e": "",
+  "#f472b6": "Pink",
+  "#fb923c": "Orange",
+  "#f8fafc": "White",
+  "#a855f7": "Purple",
+  "#c084fc": "Lavender",
+  "#facc15": "Yellow",
+  "#f59e0b": "Golden",
+  "#ffffff": "White",
+  "#fde68a": "Yellow",
+  "#fbcfe8": "Pink",
+  "#bfdbfe": "Blue",
+};
+const RIBBON_NAMES = { "#be123c": "Red", "#ffffff": "White", "#facc15": "Yellow", "#1e3a8a": "Blue", "#16a34a": "Green" };
+// A white ribbon (especially the thin twine bow) disappears on the pale pink tile, so light ribbons get a deeper backdrop.
+const RIBBON_LIGHT = ["#ffffff"];
+const RIBBON_TILE_DARK = "bg-[#b58a9a]";
+
+// A picture button: the real SVG of the part + its name. active = undefined for "add" buttons, true/false for pick buttons.
+function Tile({ label, active, onClick, ariaLabel, ratio = "aspect-square", bg = "bg-[#f4e1e8]", children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel || label}
+      aria-pressed={active === undefined ? undefined : !!active}
+      className={`flex flex-col items-center gap-1 rounded-2xl border-2 bg-white/90 p-1.5 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 ${
+        active ? "border-rose-500 ring-2 ring-rose-300" : "border-white"
+      }`}
+    >
+      <span className={`block w-full overflow-hidden rounded-xl ${bg} ${ratio}`}>{children}</span>
+      <span className="font-[family-name:var(--font-ui)] text-xs font-semibold leading-tight text-rose-900 md:text-sm">{label}</span>
     </button>
+  );
+}
+
+// A Tile with a number badge (how many are in the bouquet) and a "−" button that removes one.
+function CountTile({ label, active, count = 0, onClick, onMinus, ariaLabel, children }) {
+  return (
+    <div className="relative">
+      <Tile label={label} ariaLabel={ariaLabel} active={active !== undefined ? active : count > 0} onClick={onClick}>
+        {children}
+      </Tile>
+      {count > 0 && (
+        <span className="pointer-events-none absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-rose-500 px-1.5 font-[family-name:var(--font-ui)] text-sm font-bold text-white shadow">
+          {count}
+        </span>
+      )}
+      {count > 0 && onMinus && (
+        <button
+          type="button"
+          onClick={onMinus}
+          aria-label={`Remove one ${label}`}
+          className="absolute left-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white text-lg font-bold leading-none text-rose-600 shadow ring-1 ring-rose-300 hover:bg-rose-50"
+        >
+          −
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -65,21 +147,68 @@ export default function CreatePage() {
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState(0); // 0 = first load (no animation), 1 = moving forward, -1 = moving back
   const reduce = useReducedMotion();
+  const [part, setPart] = useState(0); // which part of the Bouquet step is showing
+  const [pickType, setPickType] = useState(null); // flower type whose colors are showing (null = none yet)
+  const [wrapperPicked, setWrapperPicked] = useState(false); // wrapper colors and the wrapper itself show only after a style is tapped
   const [data, setData] = useState(DEFAULT_BOUQUET);
-  const [pickType, setPickType] = useState("rose");
   const [copied, setCopied] = useState(false);
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => setCanShare(typeof navigator !== "undefined" && !!navigator.share), []);
+  const [uploading, setUploading] = useState(false);
+  const [uploadPct, setUploadPct] = useState(0); // 0..100, progress of the whole photo upload (all selected photos together)
+  const [photoError, setPhotoError] = useState("");
   const [link, setLink] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [mailState, setMailState] = useState("idle"); // idle | sending | sent | or an error code from /api/email
+  const saveRef = useRef({ key: "", promise: null }); // a bouquet version is saved once, even if the effect runs twice
   const audioRef = useRef(null);
+  const qrRef = useRef(null); // the QR canvas, used by "Download QR"
+
+
 
   const set = (patch) => setData((d) => ({ ...d, ...patch }));
 
+  // The email is only for the "Send via email" button: it never goes into the link or the saved bouquet.
+  const publicData = { ...data };
+  delete publicData.email;
+  const publicKey = JSON.stringify(publicData);
+
+  // On the last step the bouquet is saved online and the link becomes short (/view/<id>).
   useEffect(() => {
-    if (step === LAST) {
-      setLink(`${window.location.origin}/view?d=${encodeBouquet(data)}`);
+    if (step !== LAST) return;
+    if (saveRef.current.key !== publicKey) {
+      const origin = window.location.origin;
+      const longLink = `${origin}/view?d=${encodeBouquet(JSON.parse(publicKey))}`;
+      const promise = fetch("/api/bouquet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: publicKey,
+      })
+        .then((res) => (res.ok ? res.json() : Promise.reject()))
+        .then(({ id }) => `${origin}/view/${id}`)
+        .catch(() => longLink); // if saving fails, the long link still works
+      saveRef.current = { key: publicKey, promise };
     }
-  }, [step, data]);
+    let cancelled = false;
+    setSaving(true);
+    setLink("");
+    saveRef.current.promise.then((url) => {
+      if (cancelled) return;
+      setLink(url);
+      setSaving(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, publicKey]);
 
   useEffect(() => () => audioRef.current?.pause(), []);
+
+  // a new link or a new address means the "sent" / error message no longer applies
+  useEffect(() => {
+    setMailState("idle");
+  }, [link, data.email]);
+
 
   // go to a step: stop any music preview and start at the top of the new step
   function goTo(i) {
@@ -90,12 +219,38 @@ export default function CreatePage() {
     window.scrollTo({ top: 0 });
   }
 
-  function addFlower(color) {
+  // Next / Back walk through the parts of the Bouquet step first, then move to the next / previous step.
+  const lastPart = PARTS.length - 1;
+  const canNext = !(step === 0 && ((part === 0 && !wrapperPicked) || (part === 1 && data.flowers.length < MIN_FLOWERS)));
+  function nextClick() {
+    if (step === 0 && part < lastPart) {
+      setDir(1);
+      setPart(part + 1);
+      window.scrollTo({ top: 0 });
+    } else goTo(step + 1);
+  }
+  function backClick() {
+    if (step === 0 && part > 0) {
+      setDir(-1);
+      setPart(part - 1);
+      window.scrollTo({ top: 0 });
+    } else {
+      if (step === 1) setPart(lastPart);
+      goTo(step - 1);
+    }
+  }
+
+  function addFlower(type, color) {
     if (data.flowers.length >= MAX_FLOWERS) return;
-    set({ flowers: [...data.flowers, { type: pickType, color }] });
+    set({ flowers: [...data.flowers, { type, color }] });
   }
   function removeFlower(i) {
     set({ flowers: data.flowers.filter((_, idx) => idx !== i) });
+  }
+  const flowerCount = (type, color) => data.flowers.filter((f) => f.type === type && (color === undefined || f.color === color)).length;
+  function removeOne(type, color) {
+    const i = data.flowers.map((f) => f.type + f.color).lastIndexOf(type + color);
+    if (i >= 0) removeFlower(i);
   }
   // old links have no `fillers` field: treat that as "all fillers"
   const fillerIds = data.fillers || FILLER_TYPES.map((f) => f.id);
@@ -117,7 +272,68 @@ export default function CreatePage() {
     previewMusic(track);
   }
 
+  // Photos: shrink in the browser, upload one by one, keep only the returned URLs in the bouquet.
+  const photos = data.photos || [];
+  async function addPhotos(fileList) {
+    const room = MAX_PHOTOS - photos.length;
+    const files = Array.from(fileList || []).slice(0, Math.max(0, room));
+    if (files.length === 0) return;
+    setPhotoError("");
+    setUploadPct(0);
+    setUploading(true);
+    const added = [];
+    let failed = 0;
+    // Progress of the whole batch: each photo is worth the same share. Shrinking it is the first 30% of its share,
+    // sending it (real bytes sent) is the other 70%. The bar only ever moves forward.
+    const share = 100 / files.length;
+    const report = (i, within) => setUploadPct((cur) => Math.max(cur, Math.min(100, Math.round(share * (i + within)))));
+    for (let i = 0; i < files.length; i++) {
+      try {
+        const small = await compressPhoto(files[i]);
+        report(i, 0.3);
+        added.push(await uploadPhoto(small, (f) => report(i, 0.3 + 0.7 * f)));
+      } catch (err) {
+        failed++;
+        report(i, 1);
+        if (err?.message === "too_many") break;
+      }
+    }
+    setUploadPct(100);
+    setData((d) => ({ ...d, photos: [...(d.photos || []), ...added].slice(0, MAX_PHOTOS) }));
+    if (failed > 0) setPhotoError("Some photos could not be added. Try a JPG or PNG photo and check your internet.");
+    else if (fileList.length > files.length) setPhotoError(`Only ${MAX_PHOTOS} photos fit. The rest were skipped.`);
+    setUploading(false);
+  }
+  function removePhoto(i) {
+    set({ photos: photos.filter((_, idx) => idx !== i) });
+  }
+
+  // Save the QR as a PNG (big and sharp, with a white border so phone cameras scan it easily).
+  function downloadQr() {
+    const canvas = qrRef.current;
+    if (!canvas) return;
+    const slug = (data.to || "").trim().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 20);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = slug ? `bouquet-qr-${slug}.png` : "bouquet-qr.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }, "image/png");
+  }
+
+  async function shareLink() {
+    try {
+      await navigator.share({ title: "Bouquet of Love", text: data.to ? `A bouquet for ${data.to}` : "A bouquet for you", url: link });
+    } catch {}
+  }
+
   async function copyLink() {
+
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -125,11 +341,55 @@ export default function CreatePage() {
     } catch {}
   }
 
+  // Only a saved short link (/view/<id>) can be emailed by the server. The long fallback link uses the mailto button instead.
+  const savedId = link.match(/\/view\/([A-Za-z0-9_-]{8,32})$/)?.[1] || "";
+  async function sendEmail() {
+    if (!savedId || mailState === "sending") return;
+    setMailState("sending");
+    try {
+      const res = await fetch("/api/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: savedId, email: data.email, to: data.to, from: data.from }),
+      });
+      if (res.ok) setMailState("sent");
+      else setMailState((await res.json().catch(() => ({}))).error || "send_failed");
+    } catch {
+      setMailState("send_failed");
+    }
+  }
+  const MAIL_ERRORS = {
+    bad_request: "That email address does not look right.",
+    too_many_requests: "Too many tries. Wait a minute and try again.",
+    already_sent: "This gift was already emailed to that address.",
+    not_configured: "Email sending is not set up yet. Use the mail app button instead.",
+  };
+  const mailError = !["idle", "sending", "sent"].includes(mailState)
+    ? MAIL_ERRORS[mailState] || "Could not send the email. Try the mail app button instead."
+    : "";
+
+
   const mailto = `mailto:${encodeURIComponent(data.email)}?subject=${encodeURIComponent(
     `A bouquet for you${data.from ? " from " + data.from : ""}`
   )}&body=${encodeURIComponent(`${data.to ? "Hi " + data.to + ",\n\n" : ""}I made something for you: ${link}`)}`;
 
-  const card = CARDS.find((c) => c.id === data.card) || CARDS[0];
+  // Same Back / Next buttons, placed inside the card on desktop (phones keep the fixed bar at the bottom).
+  const navRow = (
+    <div className="flex justify-between">
+      {(step > 0 || part > 0) && (
+        <Button3D variant="white" onClick={backClick}>
+          Back
+        </Button3D>
+      )}
+      {step < LAST && (
+        <Button3D onClick={nextClick} disabled={!canNext} className="ml-auto">
+          Next
+        </Button3D>
+      )}
+    </div>
+  );
+
+
   const bgDef = BACKGROUNDS.find((b) => b.id === data.background) || BACKGROUNDS[0];
   const bgColor = data.bgColor || bgDef.colors[0];
   const envDef = ENVELOPES.find((e) => e.id === data.envelope) || ENVELOPES[0];
@@ -140,18 +400,19 @@ export default function CreatePage() {
   } md:sticky md:top-6 md:z-auto md:mx-0 md:block md:self-start md:bg-transparent md:p-0 md:backdrop-blur-none`;
 
   return (
-    <main className="mx-auto max-w-5xl overflow-x-clip px-4 pb-28 pt-6 md:pb-10">
-      <header className="mb-4 flex items-center justify-between">
-        <Link href="/" className="font-serif text-2xl font-bold text-rose-900">
-          The Bouquet
+    <main className="mx-auto max-w-[96rem] overflow-x-clip px-4 pb-28 pt-5 sm:px-6 md:pb-4">
+      <header className="mb-5 flex items-center justify-between gap-3">
+        <Link href="/" className="flex items-center gap-2">
+          <Image src="/logo.png" alt="" width={36} height={36} className="h-9 w-9" />
+          <span className="font-[family-name:var(--font-ui)] text-lg font-semibold text-rose-900 sm:text-xl">{SITE_NAME}</span>
         </Link>
-        <span className="text-sm text-rose-800/70">
-          Step {step + 1} of {STEPS.length}: {STEPS[step]}
+        <span className="rounded-full bg-white/80 px-3 py-1 font-[family-name:var(--font-ui)] text-sm font-medium text-rose-800 ring-1 ring-rose-200">
+          Step {step + 1} of {STEPS.length}
         </span>
       </header>
 
-      <nav aria-label="Steps" className="mb-6">
-        <ol className="flex gap-1.5">
+      <nav aria-label="Steps" className="mb-6 md:mb-4">
+        <ol className="flex gap-2">
           {STEPS.map((s, i) => (
             <li key={s} className="flex-1">
               <button
@@ -160,9 +421,15 @@ export default function CreatePage() {
                 aria-label={`Step ${i + 1}: ${s}`}
                 className="-my-2 w-full py-3 text-left"
               >
-                <span className={`block h-2 rounded-full transition-colors duration-300 ${i <= step ? "bg-rose-500" : "bg-rose-200"}`} />
                 <span
-                  className={`mt-1 hidden text-xs sm:block ${i === step ? "font-semibold text-rose-900" : "text-rose-900/50"}`}
+                  className={`block h-2.5 rounded-full transition-colors duration-300 ${
+                    i <= step ? "bg-rose-500 shadow-[0_2px_0_#b8164f]" : "bg-rose-200"
+                  }`}
+                />
+                <span
+                  className={`mt-1.5 block font-[family-name:var(--font-ui)] text-[0.7rem] sm:text-sm ${
+                    i === step ? "font-semibold text-rose-700" : i < step ? "text-rose-900/70" : "text-rose-900/40"
+                  }`}
                 >
                   {s}
                 </span>
@@ -172,10 +439,10 @@ export default function CreatePage() {
         </ol>
       </nav>
 
-      <div className="grid gap-6 md:grid-cols-2 md:gap-8">
+      <div className="grid gap-5 md:grid-cols-[minmax(17rem,28rem)_minmax(0,1fr)] md:gap-8 xl:gap-10">
         {/* Live preview: compact and sticky on phones, big on desktop */}
         <div className={previewWrap}>
-          <div className="relative mx-auto h-[38svh] w-[calc(38svh*0.6)] overflow-hidden rounded-3xl shadow-sm md:aspect-[3/5] md:h-auto md:w-full md:max-w-sm">
+          <div className="relative mx-auto h-[32svh] w-[calc(32svh*0.6)] overflow-hidden rounded-3xl shadow-sm md:aspect-[3/4] md:h-auto md:w-[min(100%,calc((100svh-7rem)*0.75))]">
             <div className="absolute inset-0">
               <Background id={bgDef.id} color={bgColor} uid="create-prev" layout="mobile" animate />
             </div>
@@ -189,6 +456,8 @@ export default function CreatePage() {
                 ribbonStyle={data.ribbonStyle}
                 extra={data.extra}
                 hearts={data.hearts}
+                showWrapper={wrapperPicked}
+                showBow={wrapperPicked}
                 className="h-full w-full"
               />
             </div>
@@ -208,123 +477,297 @@ export default function CreatePage() {
           >
           {step === 0 && (
             <>
-              <h2 className="font-serif text-2xl font-bold text-rose-950">Make your bouquet</h2>
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="font-[family-name:var(--font-brush)] text-3xl text-rose-600">{PART_TITLES[part]}</h2>
+                <span className="font-[family-name:var(--font-ui)] text-sm text-rose-900/60">
+                  {part + 1} of {PARTS.length}: {PARTS[part]}
+                </span>
+              </div>
 
-              <Section title="Flowers" hint={`Pick a flower, then a color to add it (${data.flowers.length}/${MAX_FLOWERS}).`}>
-                <div className="flex flex-wrap gap-2">
-                  {FLOWER_TYPES.map((t) => (
-                    <Chip key={t.id} active={pickType === t.id} onClick={() => setPickType(t.id)}>
-                      {t.label}
-                    </Chip>
-                  ))}
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  {FLOWER_COLORS[pickType].map((c) => (
-                    <Swatch key={c} color={c} size="h-10 w-10" onClick={() => addFlower(c)} label={`Add ${pickType} ${c}`} />
-                  ))}
-                </div>
-                <div>
-                  <p className="mb-2 text-sm text-rose-900/70">In your bouquet (tap to remove)</p>
-                  <div className="flex flex-wrap gap-2">
-                    {data.flowers.length === 0 && <span className="text-sm text-rose-900/50">None yet</span>}
-                    {data.flowers.map((f, i) => (
-                      <button
-                        key={i}
-                        onClick={() => removeFlower(i)}
-                        className="flex items-center gap-2 rounded-full bg-white px-3 py-1 text-sm shadow-sm hover:bg-rose-50"
-                      >
-                        <span className="h-3 w-3 rounded-full ring-1 ring-black/20" style={{ background: f.color }} />
-                        {f.type} ✕
-                      </button>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Section
+                  title="Flowers"
+                  className={`lg:col-span-2 ${part === 1 ? "" : "hidden"}`}
+                  footer={navRow}
+                  hint={`Tap a flower to add it. Pick ${MIN_FLOWERS} to ${MAX_FLOWERS} (${data.flowers.length}/${MAX_FLOWERS}).`}
+                >
+                  <div className="grid gap-5 md:grid-cols-[2fr_3fr] md:items-start md:gap-8">
+                  <div>
+                    <p className="mb-2 text-sm text-rose-900/70">1. Pick a flower</p>
+                    <div className="grid grid-cols-4 gap-2 md:grid-cols-2 md:gap-2.5 2xl:gap-4">
+                      {FLOWER_TYPES.map((ft) => (
+                        <CountTile
+                          key={ft.id}
+                          label={ft.label}
+                          active={pickType === ft.id}
+                          count={flowerCount(ft.id)}
+                          onClick={() => setPickType(ft.id)}
+                        >
+                          <FlowerThumb type={ft.id} color={FLOWER_COLORS[ft.id][0]} />
+                        </CountTile>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="mb-2 text-sm text-rose-900/70">
+                      {pickType ? "2. Tap a color to add it. Tap − to remove one." : "Pick a flower above to see its colors."}
+                    </p>
+                    {pickType && (
+                      <div className="grid grid-cols-3 gap-2.5 2xl:gap-4">
+                        {FLOWER_COLORS[pickType].map((c) => {
+                          const name = `${FLOWER_COLOR_NAMES[c] || ""} ${FLOWER_TYPES.find((f) => f.id === pickType).label}`.trim();
+                          return (
+                            <CountTile
+                              key={c}
+                              label={name}
+                              ariaLabel={`Add ${name}`}
+                              count={flowerCount(pickType, c)}
+                              onClick={() => addFlower(pickType, c)}
+                              onMinus={() => removeOne(pickType, c)}
+                            >
+                              <FlowerThumb type={pickType} color={c} />
+                            </CountTile>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  </div>
+                </Section>
+
+                <Section title="Fillers" className={`lg:col-span-2 ${part === 2 ? "" : "hidden"}`} footer={navRow} hint="Tap to add or remove.">
+                  <div className="grid grid-cols-3 gap-2.5 md:grid-cols-5 2xl:gap-4">
+                    {FILLER_TYPES.map((f) => (
+                      <Tile key={f.id} label={f.label} active={fillerIds.includes(f.id)} onClick={() => toggleFiller(f.id)}>
+                        <FillerThumb id={f.id} />
+                      </Tile>
                     ))}
                   </div>
-                </div>
-              </Section>
+                </Section>
 
-              <Section title="Fillers" hint="Tap to add or remove.">
-                <div className="flex flex-wrap gap-2">
-                  {FILLER_TYPES.map((f) => (
-                    <Chip key={f.id} active={fillerIds.includes(f.id)} onClick={() => toggleFiller(f.id)}>
-                      {f.label}
-                    </Chip>
-                  ))}
-                </div>
-              </Section>
+                <Section title="Wrapper" className={`lg:col-span-2 ${part === 0 ? "" : "hidden"}`} footer={navRow}>
+                  <div className="flex flex-col gap-5">
+                    <div className="flex flex-col gap-2">
+                      <p className="text-sm text-rose-900/70">1. Pick a style</p>
+                      <div className={TILE_GRID_SM}>
+                        {WRAPPER_STYLES.map((s) => (
+                          <Tile
+                            key={s.id}
+                            label={s.label}
+                            ratio="aspect-[15/16]"
+                            active={wrapperPicked && (data.wrapperStyle || "layered") === s.id}
+                            onClick={() => {
+                              setWrapperPicked(true);
+                              set({ wrapperStyle: s.id });
+                            }}
+                          >
+                            <WrapperThumb wrapper={data.wrapper} style={s.id} />
+                          </Tile>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <p className="text-sm text-rose-900/70">{wrapperPicked ? "2. Pick a color" : "Pick a style above to see its colors."}</p>
+                      {wrapperPicked && (
+                        <div className={TILE_GRID_SM}>
+                          {WRAPPERS.map((w) => (
+                            <Tile
+                              key={w.id}
+                              label={w.label}
+                              ratio="aspect-[15/16]"
+                              active={data.wrapper === w.id}
+                              onClick={() => set({ wrapper: w.id })}
+                            >
+                              <WrapperThumb wrapper={w.id} style={data.wrapperStyle || "layered"} />
+                            </Tile>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </Section>
 
-              <Section title="Wrapper">
-                <div className="flex flex-wrap gap-2">
-                  {WRAPPERS.map((w) => (
-                    <Chip key={w.id} active={data.wrapper === w.id} onClick={() => set({ wrapper: w.id })}>
-                      {w.label}
-                    </Chip>
-                  ))}
-                </div>
-                <p className="text-sm text-rose-900/70">Style</p>
-                <div className="flex flex-wrap gap-2">
-                  {WRAPPER_STYLES.map((s) => (
-                    <Chip key={s.id} active={(data.wrapperStyle || "layered") === s.id} onClick={() => set({ wrapperStyle: s.id })}>
-                      {s.label}
-                    </Chip>
-                  ))}
-                </div>
-              </Section>
+                <Section title="Ribbon" className={`lg:col-span-2 ${part === 3 ? "" : "hidden"}`} footer={navRow}>
+                  <div className="flex flex-col gap-5">
+                    <div className="flex flex-col gap-2">
+                      <p className="text-sm text-rose-900/70">Style</p>
+                      <div className={TILE_GRID_SM}>
+                        {RIBBON_STYLES.map((s) => (
+                          <Tile
+                            key={s.id}
+                            label={s.label}
+                            ratio="aspect-[29/24]"
+                            bg={RIBBON_LIGHT.includes(data.ribbon) ? RIBBON_TILE_DARK : undefined}
+                            active={(data.ribbonStyle || "satin") === s.id}
+                            onClick={() => set({ ribbonStyle: s.id })}
+                          >
+                            <RibbonThumb color={data.ribbon} style={s.id} />
+                          </Tile>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <p className="text-sm text-rose-900/70">Color</p>
+                      <div className={TILE_GRID_SM}>
+                        {RIBBONS.map((c) => (
+                          <Tile
+                            key={c}
+                            label={RIBBON_NAMES[c] || "Ribbon"}
+                            ratio="aspect-[29/24]"
+                            bg={RIBBON_LIGHT.includes(c) ? RIBBON_TILE_DARK : undefined}
+                            active={data.ribbon === c}
+                            onClick={() => set({ ribbon: c })}
+                          >
+                            <RibbonThumb color={c} style={data.ribbonStyle || "satin"} />
+                          </Tile>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </Section>
 
-              <Section title="Ribbon">
-                <div className="flex flex-wrap gap-3">
-                  {RIBBONS.map((c) => (
-                    <Swatch key={c} color={c} active={data.ribbon === c} onClick={() => set({ ribbon: c })} label={`Ribbon ${c}`} />
-                  ))}
-                </div>
-                <p className="text-sm text-rose-900/70">Style</p>
-                <div className="flex flex-wrap gap-2">
-                  {RIBBON_STYLES.map((s) => (
-                    <Chip key={s.id} active={(data.ribbonStyle || "satin") === s.id} onClick={() => set({ ribbonStyle: s.id })}>
-                      {s.label}
-                    </Chip>
-                  ))}
-                </div>
-              </Section>
-
-              <Section title="Extras">
-                <p className="text-sm text-rose-900/70">Beside the bouquet</p>
-                <div className="flex flex-wrap gap-2">
-                  {[["none", "None"], ["teddy", "Teddy bear"], ["cat", "Cat"], ["bear", "Bear"], ["otter", "Otter"]].map(([id, label]) => (
-                    <Chip key={id} active={(data.extra || "none") === id} onClick={() => set({ extra: id })}>
-                      {label}
-                    </Chip>
-                  ))}
-                </div>
-                <label className="flex items-center gap-2 text-sm text-rose-900/80">
-                  <input type="checkbox" checked={!!data.hearts} onChange={(e) => set({ hearts: e.target.checked })} />
-                  Heart stickers on the bouquet
-                </label>
-              </Section>
+                <Section title="Extras" className={`lg:col-span-2 ${part === 4 ? "" : "hidden"}`} footer={navRow}>
+                  <p className="text-sm text-rose-900/70">Beside the bouquet</p>
+                  <div className="flex flex-wrap gap-2">
+                    {[["none", "None"], ["teddy", "Teddy bear"], ["cat", "Cat"], ["bear", "Bear"], ["otter", "Otter"]].map(([id, label]) => (
+                      <Chip key={id} active={(data.extra || "none") === id} onClick={() => set({ extra: id })}>
+                        {label}
+                      </Chip>
+                    ))}
+                  </div>
+                  <label className="flex items-center gap-2 text-sm text-rose-900/80">
+                    <input type="checkbox" checked={!!data.hearts} onChange={(e) => set({ hearts: e.target.checked })} />
+                    Heart stickers on the bouquet
+                  </label>
+                </Section>
+              </div>
             </>
           )}
 
           {step === 1 && (
             <>
-              <h2 className="font-serif text-2xl font-bold text-rose-950">Your letter</h2>
-              <p className="text-sm text-rose-900/70">Write this yourself. Straight from the heart. 💌</p>
+              <h2 className="font-[family-name:var(--font-brush)] text-3xl text-rose-600">Your letter</h2>
+              <Section title="Letter" hint="Write this yourself. Straight from the heart." footer={navRow}>
+              <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+              <div className="flex flex-col gap-1">
               <textarea
                 value={data.letter}
                 onChange={(e) => set({ letter: e.target.value })}
-                rows={12}
+                rows={8}
                 maxLength={1500}
                 placeholder="My love,..."
-                className="field font-script text-2xl leading-snug"
+                className="field font-[family-name:var(--font-letter)] text-3xl leading-normal"
               />
               <span className="text-right text-xs text-rose-900/60">{data.letter.length}/1500</span>
-              <p className="rounded-xl bg-rose-100/70 p-3 text-sm text-rose-900/80">
-                Photos and a voice message are coming in a later step (they need a database).
+              </div>
+              <div className="flex flex-col gap-4">
+              <Section bare title="Photos" hint={`Optional. Up to ${MAX_PHOTOS} photos (${photos.length}/${MAX_PHOTOS}). They are shrunk on your phone before upload.`}>
+                {photos.length > 0 && (
+                  <div className="grid grid-cols-4 gap-2">
+                    {photos.map((src, i) => (
+                      <div key={src} className="relative aspect-[4/5] overflow-hidden rounded-lg ring-1 ring-rose-200">
+                        <img src={src} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
+                        <button
+                          onClick={() => removePhoto(i)}
+                          aria-label={`Remove photo ${i + 1}`}
+                          className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/90 text-sm font-bold text-rose-700 shadow"
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {/* Always shown. While uploading it turns green with a progress bar inside; with MAX_PHOTOS photos it is disabled. */}
+                {(() => {
+                  const full = photos.length >= MAX_PHOTOS;
+                  return (
+                    <label
+                      aria-disabled={full && !uploading ? "true" : undefined}
+                      className={`btn3d btn3d-white relative min-w-[11.5rem] self-start overflow-hidden ${
+                        full || uploading ? "pointer-events-none" : "cursor-pointer"
+                      }`}
+                      style={
+                        uploading
+                          ? { "--face": "#ecfdf5", "--face-hi": "#ecfdf5", "--lip": "#6ee7b7", "--glow": "rgba(16,185,129,0.35)", "--ink": "#064e3b" }
+                          : undefined
+                      }
+                    >
+                      {uploading && (
+                        <span
+                          role="progressbar"
+                          aria-label="Uploading photos"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={uploadPct}
+                          style={{
+                            position: "absolute",
+                            left: 0,
+                            top: 0,
+                            bottom: 0,
+                            width: `${uploadPct}%`,
+                            background: "linear-gradient(180deg, #6ee7b7, #34d399)",
+                            transition: "width 300ms ease-out",
+                          }}
+                        />
+                      )}
+                      <span className="inline-flex items-center gap-2">
+                        {uploading ? (
+                          <>
+                            <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> Uploading… {uploadPct}%
+                          </>
+                        ) : (
+                          <>
+                            <Camera size={18} aria-hidden="true" /> Add photos
+                          </>
+                        )}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={uploading || full}
+                        onChange={(e) => {
+                          addPhotos(e.target.files);
+                          e.target.value = "";
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                  );
+                })()}
+                {photoError && (
+                  <p role="alert" className="text-sm text-red-700">
+                    {photoError}
+                  </p>
+                )}
+              </Section>
+              <Section bare title="Voice message" hint="Optional. Say it in your own voice (up to 1 minute), or upload an audio file.">
+                <VoiceRecorder value={data.voice || ""} onChange={(url) => set({ voice: url })} />
+              </Section>
+              </div>
+              </div>
+              <p className="text-xs leading-relaxed text-rose-900/70">
+                By adding photos or a voice message, you confirm you may share them and that the people in them are okay with it. Anyone
+                with your link can see them. Read our{" "}
+                <Link href="/terms" target="_blank" className="font-medium underline">
+                  Terms of Use
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" target="_blank" className="font-medium underline">
+                  Privacy Policy
+                </Link>
+                .
               </p>
+              </Section>
             </>
+
           )}
 
           {step === 2 && (
             <>
-              <h2 className="font-serif text-2xl font-bold text-rose-950">Who is it for?</h2>
-              <Section title="Names">
+              <h2 className="font-[family-name:var(--font-brush)] text-3xl text-rose-600">Who is it for?</h2>
+              <Section title="Names" className="w-full max-w-4xl" footer={navRow}>
                 <label className="flex flex-col gap-1 text-sm">
                   To
                   <input className="field" value={data.to} onChange={(e) => set({ to: e.target.value })} placeholder="Their name" />
@@ -343,10 +786,12 @@ export default function CreatePage() {
 
           {step === 3 && (
             <>
-              <h2 className="font-serif text-2xl font-bold text-rose-950">Choose the look</h2>
+              <h2 className="font-[family-name:var(--font-brush)] text-3xl text-rose-600">Choose the look</h2>
 
-              <Section title="Envelope" hint="Sealed with wax. Pick a pattern or a plain color.">
-                <div className="grid grid-cols-3 gap-2">
+              <Section footer={navRow}>
+              <div className="grid gap-6 2xl:grid-cols-[3fr_2fr] 2xl:items-start">
+              <Section bare title="Envelope" hint="Sealed with wax. Pick a pattern or a plain color.">
+                <div className="grid grid-cols-3 gap-2 2xl:gap-3">
                   {ENVELOPES.map((e) => (
                     <button
                       key={e.id}
@@ -382,25 +827,8 @@ export default function CreatePage() {
                 )}
               </Section>
 
-              <Section title="Card design">
-                <div className="grid grid-cols-2 gap-3">
-                  {CARDS.map((c) => (
-                    <button
-                      key={c.id}
-                      onClick={() => set({ card: c.id })}
-                      aria-pressed={data.card === c.id}
-                      className={`rounded-xl border-2 p-4 text-left font-script text-xl ${c.cls} ${
-                        data.card === c.id ? "ring-4 ring-rose-400" : ""
-                      }`}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-              </Section>
-
-              <Section title="Scene background" hint="Shown behind the bouquet.">
-                <div className="grid grid-cols-4 gap-2">
+              <Section bare title="Scene background" hint="Shown behind the bouquet.">
+                <div className="grid grid-cols-4 gap-2 2xl:grid-cols-2 2xl:gap-3">
                   {BACKGROUNDS.map((b) => (
                     <button
                       key={b.id}
@@ -411,7 +839,7 @@ export default function CreatePage() {
                       }`}
                       aria-label={b.label}
                     >
-                      <div className="aspect-[3/5] w-full">
+                      <div className="aspect-[3/5] w-full 2xl:aspect-[5/4]">
                         <Background id={b.id} uid={`pick-${b.id}`} layout="mobile" />
                       </div>
                       <span className="flex min-h-9 items-center justify-center px-1 py-1 text-xs leading-tight text-rose-900">{b.label}</span>
@@ -427,90 +855,193 @@ export default function CreatePage() {
                   </div>
                 </div>
               </Section>
+              </div>
+              </Section>
             </>
           )}
 
           {step === 4 && (
             <>
-              <h2 className="font-serif text-2xl font-bold text-rose-950">Background music</h2>
-              <p className="text-sm text-rose-900/70">Tap a song to preview it. It plays for them after they open the gift.</p>
-              <div className="flex flex-col gap-4">
+              <h2 className="font-[family-name:var(--font-brush)] text-3xl text-rose-600">Background music</h2>
+              <Section hint="Tap a song to preview it. It plays for them after they open the gift." footer={navRow}>
+              <div className="grid gap-4 md:grid-cols-2">
                 {MUSIC.filter((m) => m.id === "none").map((m) => (
-                  <button
+                  <Button3D
                     key={m.id}
+                    variant={data.music === m.id ? "pink" : "white"}
                     onClick={() => pickMusic(m)}
                     aria-pressed={data.music === m.id}
-                    className={`btn text-left ${data.music === m.id ? "btn-primary" : "btn-ghost"}`}
+                    className="w-full !justify-start !whitespace-normal !text-left md:col-span-2"
                   >
-                    🔇 {m.label}
-                  </button>
+                    <span className="inline-flex items-center gap-2">
+                      <VolumeX size={16} className="shrink-0" aria-hidden="true" />
+                      {m.label}
+                    </span>
+                  </Button3D>
                 ))}
                 {MUSIC_GROUPS.map((g) => (
                   <div key={g.id} className="flex flex-col gap-2">
                     <h3 className="text-sm font-semibold uppercase tracking-wide text-rose-900/60">{g.label}</h3>
                     {MUSIC.filter((m) => m.group === g.id).map((m) => (
-                      <button
+                      <Button3D
                         key={m.id}
+                        variant={data.music === m.id ? "pink" : "white"}
                         onClick={() => pickMusic(m)}
                         aria-pressed={data.music === m.id}
-                        className={`btn text-left ${data.music === m.id ? "btn-primary" : "btn-ghost"}`}
+                        className="w-full !justify-start !whitespace-normal !text-left"
                       >
-                        🎵 {m.label}
-                      </button>
+                        <span className="inline-flex items-center gap-2">
+                          <Music size={16} className="shrink-0" aria-hidden="true" />
+                          {m.label}
+                        </span>
+                      </Button3D>
                     ))}
                   </div>
                 ))}
               </div>
+              </Section>
             </>
           )}
 
           {step === LAST && (
             <>
-              <h2 className="font-serif text-2xl font-bold text-rose-950">Preview and send</h2>
-              <div className={`rounded-2xl border-2 p-6 shadow ${card.cls}`}>
-                {data.to && <p className="font-script text-2xl">Dear {data.to},</p>}
-                <p className="mt-2 whitespace-pre-wrap font-script text-xl leading-snug">
-                  {data.letter || "(No letter yet)"}
-                </p>
-                {data.from && <p className="mt-4 text-right font-script text-2xl">— {data.from}</p>}
-              </div>
+              <h2 className="font-[family-name:var(--font-brush)] text-3xl text-rose-600">Preview and send</h2>
+              <Section footer={navRow}>
+                <div className="grid gap-5 md:grid-cols-2">
+                  <div className="flex items-center justify-center rounded-2xl bg-gradient-to-b from-rose-50 to-pink-100 p-6 ring-1 ring-rose-100 md:min-h-[22rem]">
+                    <motion.div
+                      animate={reduce ? undefined : { y: [0, -10, 0] }}
+                      transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                      className="w-full max-w-sm"
+                    >
+                      <svg viewBox="-160 -110 320 220" className="w-full drop-shadow-xl" role="img" aria-label={`${envDef.label} envelope`}>
+                        <Envelope color={envColor} variant={envDef.id} pattern={envDef.id !== "plain"} id="env-send" open={0} />
+                      </svg>
+                    </motion.div>
+                  </div>
 
-              <div className="flex flex-col items-center gap-3 rounded-2xl bg-white/70 p-4">
-                {link && <QRCodeSVG value={link} size={150} />}
-                <p className="text-xs text-rose-900/60">Save the QR code or copy the link</p>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <button onClick={copyLink} className="btn btn-primary">
-                  {copied ? "Copied ✓" : "Copy link"}
-                </button>
-                {link && (
-                  <a href={link} target="_blank" rel="noreferrer" className="btn btn-ghost">
-                    Open as recipient
-                  </a>
-                )}
-                {data.email && (
-                  <a href={mailto} className="btn btn-ghost">
-                    Send via email
-                  </a>
-                )}
-              </div>
-              <p className="text-xs text-rose-900/60">
-                Note: the link gets shorter once a database is added. For now the data lives inside the link.
-              </p>
+                  <div className="flex flex-col gap-4">
+                    <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-rose-200">
+                      {link ? (
+                        <QRCodeCanvas
+                          ref={qrRef}
+                          value={link}
+                          size={600}
+                          marginSize={4}
+                          level="M"
+                          bgColor="#ffffff"
+                          fgColor="#000000"
+                          style={{ width: 176, height: 176 }}
+                          aria-label="QR code for the bouquet link"
+                        />
+                      ) : (
+                        <div className="flex h-44 items-center gap-2 text-sm text-rose-900/70">
+                          <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> Saving your bouquet…
+                        </div>
+                      )}
+                      <p className="text-xs text-rose-900/60">Scan with a phone camera to open the gift</p>
+                      {link && (
+                        <a
+                          href={link}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 text-sm font-bold text-rose-700 underline underline-offset-4 hover:text-rose-900"
+                        >
+                          Open as recipient <ExternalLink size={14} aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      {canShare && (
+                        <Button3D className="col-span-2" onClick={shareLink} disabled={!link}>
+                          <span className="inline-flex items-center justify-center gap-2">
+                            <Share2 size={18} aria-hidden="true" /> Share
+                          </span>
+                        </Button3D>
+                      )}
+                      <Button3D size="sm" variant={canShare ? "white" : undefined} onClick={copyLink} disabled={!link}>
+                        <span className="inline-flex items-center justify-center gap-2">
+                          {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                          {copied ? "Copied" : "Copy link"}
+                        </span>
+                      </Button3D>
+                      <Button3D size="sm" variant="white" onClick={downloadQr} disabled={!link}>
+                        <span className="inline-flex items-center justify-center gap-2">
+                          <Download size={16} aria-hidden="true" /> Download QR
+                        </span>
+                      </Button3D>
+                    </div>
+
+                    {data.email && (
+                      <div className="flex flex-col gap-2 border-t border-rose-100 pt-3">
+                        <p className="text-sm text-rose-900/70">
+                          Or email it to <span className="font-semibold text-rose-900">{data.email}</span>
+                        </p>
+                        <div className="flex flex-wrap gap-3">
+                          {savedId && (
+                            <Button3D
+                              size="sm"
+                              variant="white"
+                              onClick={sendEmail}
+                              disabled={mailState === "sending" || mailState === "sent"}
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <Mail size={16} aria-hidden="true" />
+                                {mailState === "sending" ? "Sending…" : mailState === "sent" ? "Email sent" : "Send email"}
+                              </span>
+                            </Button3D>
+                          )}
+                          {link && (
+                            <Button3D size="sm" variant="white" href={mailto}>
+                              Open in mail app
+                            </Button3D>
+                          )}
+                        </div>
+                        {mailState === "sent" && <p className="text-sm text-rose-900/80">Sent. They can open the gift from the email.</p>}
+                        {mailError && (
+                          <p role="alert" className="text-sm text-red-700">
+                            {mailError}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <p className="mt-1 flex items-start gap-2 text-xs text-rose-900/70">
+                  {saving ? (
+                    <LoaderCircle size={14} className="mt-px shrink-0 animate-spin" aria-hidden="true" />
+                  ) : link.includes("/view?d=") ? (
+                    <Info size={14} className="mt-px shrink-0" aria-hidden="true" />
+                  ) : (
+                    <CircleCheck size={14} className="mt-px shrink-0 text-emerald-600" aria-hidden="true" />
+                  )}
+                  <span>
+                    {saving
+                      ? "Saving your bouquet online…"
+                      : link.includes("/view?d=")
+                        ? "Could not save online, so this longer link carries the bouquet itself. It still works."
+                        : "Your bouquet is saved online, so this short link is all you need to share."}
+                  </span>
+                </p>
+              </Section>
             </>
           )}
         </motion.div>
 
           {/* Back / Next: pinned to the bottom on phones so Next is always in reach */}
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rose-200/70 bg-white/[0.97] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:static md:z-auto md:mt-2 md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rose-200/70 bg-white/[0.97] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
             <div className="mx-auto flex max-w-5xl justify-between md:max-w-none">
-              <button onClick={() => goTo(step - 1)} disabled={step === 0} className="btn btn-ghost disabled:opacity-40">
-                Back
-              </button>
+              {(step > 0 || part > 0) && (
+                <Button3D variant="white" onClick={backClick}>
+                  Back
+                </Button3D>
+              )}
               {step < LAST && (
-                <button onClick={() => goTo(step + 1)} className="btn btn-primary">
+                <Button3D onClick={nextClick} disabled={!canNext} className="ml-auto">
                   Next
-                </button>
+                </Button3D>
               )}
             </div>
           </div>
