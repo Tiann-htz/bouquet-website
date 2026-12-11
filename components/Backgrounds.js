@@ -1,4 +1,5 @@
-import { memo } from "react";
+"use client";
+import { memo, useEffect, useRef, useState } from "react";
 import { HEART_D } from "@/components/Hearts";
 
 function hexRgb(h) {
@@ -80,24 +81,8 @@ function SoftPink({ color, t, uid, w, h, animate = false }) {
             <ellipse cx="-27" cy="-23" rx="10" ry="5.5" transform="rotate(-42 -27 -23)" fill="#ffffff" opacity="0.55" />
           </>
         );
-        if (animate) {
-          // CSS-only drift (compositor): each heart starts under the screen and rises past the top. Negative delay spreads them out.
-          const dur = 8 / p.sp;
-          const sway = (i % 2 ? 1 : -1) * (4 + p.tone * 12);
-          return (
-            <g
-              key={i}
-              className="bg-heart-rise"
-              style={{ "--rise": `${-(h + 60)}px`, "--rest": `${(p.y0 - (h + 20)).toFixed(0)}px`, animationDuration: `${dur.toFixed(1)}s`, animationDelay: `${(-(p.ph / 6.28) * dur).toFixed(1)}s` }}
-            >
-              <g className="bg-heart-sway" style={{ "--sway": `${sway.toFixed(0)}px`, animationDuration: `${(dur / 3).toFixed(1)}s` }}>
-                <g transform={`translate(${p.x.toFixed(1)} ${h + 20}) rotate(${p.rot.toFixed(0)}) scale(${p.k.toFixed(2)})`} opacity="0.5">
-                  {shape}
-                </g>
-              </g>
-            </g>
-          );
-        }
+        // Animated mode: the floating hearts are separate HTML layers (see RisingHearts), so this SVG stays still and is painted once.
+        if (animate) return null;
         const y = (((p.y0 - t * p.sp) % span) + span) % span - 20;
         const x = p.x + Math.sin(t / 30 + p.ph) * 6;
         return (
@@ -261,6 +246,77 @@ function Scene({ def, color, t, uid, size, animate }) {
   );
 }
 
+// While something animates above the background (the floating hearts), the browser has to redraw the big inline SVG on every frame, which kept the GPU busy.
+// So for the animated background the finished picture is turned into a plain CSS background image once (same drawing, same look), which is cheap to redraw.
+// The inline SVG is still what the server sends and what shows first; it is swapped for the image right after the page mounts.
+function BakedScene({ def, color, t, uid, size, animate }) {
+  const ref = useRef(null);
+  const [uri, setUri] = useState(null);
+  useEffect(() => {
+    const svg = ref.current?.querySelector("svg");
+    if (!svg) return;
+    const [w, h] = BG_SIZES[size];
+    const clone = svg.cloneNode(true);
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    clone.setAttribute("width", String(w));
+    clone.setAttribute("height", String(h));
+    clone.removeAttribute("style");
+    setUri(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(clone))}`);
+  }, []);
+  if (uri) {
+    return <div aria-hidden="true" style={{ width: "100%", height: "100%", backgroundImage: `url("${uri}")`, backgroundSize: "cover", backgroundPosition: "center" }} />;
+  }
+  return (
+    <div ref={ref} style={{ width: "100%", height: "100%" }}>
+      <Scene def={def} color={color} t={t} uid={uid} size={size} animate={animate} />
+    </div>
+  );
+}
+
+// Floating hearts for the animated Soft pink background. Plain HTML elements animated with CSS transform + opacity
+// (see .bg-heart in globals.css), so they run on the GPU and the big SVG behind them is never repainted.
+// [left %, size px, duration s, delay s (negative = already floating), tone 0..0.5, sway px]
+const RISING = [
+  [6, 22, 16, -3, 0.1, 14],
+  [14, 34, 21, -11, 0.35, -18],
+  [24, 18, 14, -7, 0.0, 12],
+  [33, 28, 19, -15, 0.25, -14],
+  [43, 20, 15, -2, 0.45, 16],
+  [52, 32, 22, -9, 0.15, -20],
+  [61, 18, 13, -12, 0.3, 12],
+  [70, 26, 18, -5, 0.05, -16],
+  [79, 36, 23, -17, 0.4, 18],
+  [87, 20, 15, -8, 0.2, -12],
+  [94, 28, 20, -1, 0.5, 14],
+];
+
+function RisingHearts({ color }) {
+  return (
+    <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
+      {RISING.map(([left, size, dur, delay, tone, sway], i) => (
+        <span
+          key={i}
+          className={`bg-heart${i >= 8 ? " max-sm:hidden" : ""}`}
+          style={{
+            left: `${left}%`,
+            width: size,
+            height: size,
+            animationDuration: `${dur}s`,
+            animationDelay: `${delay}s`,
+            "--sway": `${sway}px`,
+            "--rest": `${15 + ((i * 37) % 65)}%`,
+          }}
+        >
+          <svg viewBox="-54 -46 108 90" width="100%" height="100%" focusable="false">
+            <path d={HEART_D} fill={mix(color, "#ffffff", tone)} />
+            <ellipse cx="-27" cy="-23" rx="10" ry="5.5" transform="rotate(-42 -27 -23)" fill="#ffffff" opacity="0.55" />
+          </svg>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 // Fills its parent box (the parent needs a size).
 // layout: "mobile" (portrait) | "desktop" (landscape) | "auto" (browser orientation, CSS only).
 // t = optional animation tick (0 = still image).
@@ -268,15 +324,25 @@ function Scene({ def, color, t, uid, size, animate }) {
 function BackgroundBase({ id = "softpink", color, t = 0, uid = "bg", layout = "mobile", animate = false }) {
   const def = BACKGROUNDS.find((b) => b.id === id) || BACKGROUNDS[0];
   const c = color || def.colors[0];
+  const rising = animate && def.id === "softpink";
   if (layout !== "auto") {
-    return <Scene def={def} color={c} t={t} uid={uid} size={layout === "desktop" ? "desktop" : "mobile"} animate={animate} />;
+    const size = layout === "desktop" ? "desktop" : "mobile";
+    const scene = rising ? <BakedScene key={`${def.id}-${c}-${size}`} def={def} color={c} t={t} uid={uid} size={size} animate={animate} /> : <Scene def={def} color={c} t={t} uid={uid} size={size} animate={animate} />;
+    if (!rising) return scene;
+    return (
+      <div style={{ position: "relative", width: "100%", height: "100%" }}>
+        {scene}
+        <RisingHearts color={c} />
+      </div>
+    );
   }
   const cls = `bga-${uid}`.replace(/[^a-zA-Z0-9_-]/g, "");
   return (
-    <div style={{ width: "100%", height: "100%" }}>
+    <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <style>{`.${cls}-m{display:block;width:100%;height:100%}.${cls}-d{display:none;width:100%;height:100%}@media (orientation:landscape){.${cls}-m{display:none}.${cls}-d{display:block}}`}</style>
-      <div className={`${cls}-m`}><Scene def={def} color={c} t={t} uid={uid} size="mobile" animate={animate} /></div>
-      <div className={`${cls}-d`}><Scene def={def} color={c} t={t} uid={uid} size="desktop" animate={animate} /></div>
+      <div className={`${cls}-m`}>{rising ? <BakedScene key={`${def.id}-${c}-m`} def={def} color={c} t={t} uid={uid} size="mobile" animate={animate} /> : <Scene def={def} color={c} t={t} uid={uid} size="mobile" animate={animate} />}</div>
+      <div className={`${cls}-d`}>{rising ? <BakedScene key={`${def.id}-${c}-d`} def={def} color={c} t={t} uid={uid} size="desktop" animate={animate} /> : <Scene def={def} color={c} t={t} uid={uid} size="desktop" animate={animate} />}</div>
+      {rising && <RisingHearts color={c} />}
     </div>
   );
 }

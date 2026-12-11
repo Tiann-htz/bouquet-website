@@ -10,9 +10,7 @@
   place-items: center;
   overflow: hidden;
   overscroll-behavior: none;
-  /* The cover blurs the page behind it (not visible: the background is solid) and un-blurs when it lifts. */
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  /* No backdrop blur while loading: the background below is solid, so it would only cost GPU. The blur is used only for the lift (gl-unblur). */
 }
 
 /* ── background ───────────────────────────────────────────── */

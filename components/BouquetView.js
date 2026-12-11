@@ -21,6 +21,7 @@ function ViewInner({ data }) {
   const timers = useRef([]);
   const audioRef = useRef(null);
   const letterRef = useRef(null);
+  const [bloomDone, setBloomDone] = useState(false); // the bloom has finished: drop its GPU layers (see .bloom-done in globals.css)
   const [musicOff, setMusicOff] = useState(false); // the visitor paused the music with the button
 
   useEffect(
@@ -71,6 +72,7 @@ function ViewInner({ data }) {
 
     const finish = () => {
       setOpened(true);
+      timers.current.push(setTimeout(() => setBloomDone(true), 0.4 * 1000 + (data.flowers?.length || 0) * 180 + 1050));
       setTimeout(() => setShowLetter(true), 0.4 * 1000 + (data.flowers?.length || 0) * 180 + 800);
     };
 
@@ -117,8 +119,8 @@ function ViewInner({ data }) {
       >
         {/* Closed card: fades out with plain CSS once the gift is opened (it stays mounted, nothing is rebuilt). */}
         <div
-          className={`flex w-[min(21.5rem,100%)] flex-col items-center rounded-[2rem] bg-gradient-to-b from-[#fffbf8] via-[#fff3f5] to-[#ffe6ee] px-6 pb-7 pt-8 shadow-[0_28px_64px_-14px_rgba(15,5,35,0.6),0_6px_16px_rgba(15,5,35,0.18)] ring-1 ring-white/70 transition-[opacity,transform] duration-500 ${
-            opened ? "pointer-events-none absolute translate-y-10 scale-90 opacity-0" : "relative"
+          className={`flex w-[min(21.5rem,100%)] flex-col items-center rounded-[2rem] bg-gradient-to-b from-[#fffbf8] via-[#fff3f5] to-[#ffe6ee] px-6 pb-7 pt-8 shadow-[0_28px_64px_-14px_rgba(15,5,35,0.6),0_6px_16px_rgba(15,5,35,0.18)] ring-1 ring-white/70 transition-[opacity,transform,visibility] duration-500 ${
+            opened ? "pointer-events-none invisible absolute translate-y-10 scale-90 opacity-0" : "relative"
           }`}
           aria-hidden={opened}
         >
@@ -173,7 +175,7 @@ function ViewInner({ data }) {
         <div
           className={`flex w-full flex-col items-center gap-8 md:flex-row md:justify-center md:gap-8 lg:gap-12 ${
             opened
-              ? "bloom-play opacity-100 transition-opacity duration-500"
+              ? `bloom-play${bloomDone ? " bloom-done" : ""} opacity-100 transition-opacity duration-500`
               : "pointer-events-none absolute left-0 top-0 opacity-[0.01]" /* not 0: opacity 0 is not painted, so the first paint would hitch on reveal */
           }`}
           aria-hidden={!opened}
@@ -184,9 +186,10 @@ function ViewInner({ data }) {
               <div className="relative h-(--stage) w-(--stage) shrink-0 [--stage:min(92vw,26rem)] md:[--stage:min(86dvh,44vw,44rem)]">
                 <div
                   className={`absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 ${
-                    data.photos?.length > 0 ? "w-[64%]" : "w-[82%]"
+                    data.photos?.length > 0 ? "pointer-events-none z-20 w-[64%]" : "w-[82%]" /* with photos: the bouquet is in front of the polaroids (z-10); clicks pass through its empty corners to them */
                   }`}
                 >
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-x-[14%] bottom-0 h-[7%] bg-[radial-gradient(closest-side,rgba(60,15,35,0.3),transparent)]" />
                   <Bouquet
                     flowers={data.flowers}
                     fillers={data.fillers ?? true}
@@ -198,7 +201,7 @@ function ViewInner({ data }) {
                     hearts={data.hearts}
                     animate
                     play={false}
-                    className="w-full drop-shadow-xl"
+                    className="w-full"
                   />
                 </div>
                 {data.photos?.length > 0 && <PolaroidPhotos photos={data.photos} show={showLetter} />}
@@ -247,7 +250,7 @@ function ViewInner({ data }) {
           onClick={toggleMusic}
           aria-label={musicOff ? "Play music" : "Pause music"}
           aria-pressed={musicOff}
-          className="btn btn-ghost fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-20 !px-4 !py-2 bg-white/80 backdrop-blur"
+          className="btn btn-ghost fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-20 !px-4 !py-2 bg-white/90"
         >
           {musicOff ? "🔇 Music off" : "🎵 Music on"}
         </button>
@@ -404,9 +407,11 @@ function PhotoViewer({ src, index, ratio, onClose }) {
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    document.body.classList.add("photo-open");
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
+      document.body.classList.remove("photo-open");
     };
   }, [onClose]);
 
@@ -430,7 +435,7 @@ function PhotoViewer({ src, index, ratio, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label={`Photo ${index + 1}`}
-      className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-rose-950/35 p-4 backdrop-blur-xl"
+      className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-rose-950/40 p-4 backdrop-blur-md"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -441,7 +446,7 @@ function PhotoViewer({ src, index, ratio, onClose }) {
         type="button"
         onClick={onClose}
         aria-label="Close photo"
-        className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white/80 text-rose-900 shadow-md backdrop-blur transition-transform hover:scale-105"
+        className="absolute right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white/90 text-rose-900 shadow-md transition-transform hover:scale-105"
       >
         <X size={20} aria-hidden="true" />
       </button>

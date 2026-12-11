@@ -104,34 +104,56 @@ body {
   }
 }
 
-/* Floating hearts on the Soft pink background (CSS transform + opacity only, runs on the compositor). */
-.bg-heart-rise {
-  will-change: transform, opacity;
-  animation: heart-rise linear infinite;
+/* Gentle up-and-down float (compositor): used for the envelope on the last /create step instead of a JS animation loop. */
+.float-y {
+  will-change: transform;
+  animation: float-y 4s ease-in-out infinite;
 }
-.bg-heart-sway {
-  animation: heart-sway ease-in-out infinite alternate;
-}
-@keyframes heart-rise {
-  0% { transform: translateY(0); opacity: 0; }
-  12% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { transform: translateY(var(--rise)); opacity: 0; }
-}
-@keyframes heart-sway {
-  from { transform: translateX(0); }
-  to { transform: translateX(var(--sway)); }
+@keyframes float-y {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -10px, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  /* Still hearts, resting where the static background draws them. */
-  .bg-heart-rise {
+  .float-y { animation: none; will-change: auto; }
+}
+
+/* After the bloom has finished, BouquetView adds .bloom-done: the heads rest in their final state and the browser
+   can drop the extra GPU layers (will-change) it was keeping for every flower. */
+.bloom-done .bloom-head {
+  animation: none;
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+/* Floating hearts on the Soft pink background.
+   They are plain HTML elements (not shapes inside the big SVG), so they animate on the GPU with transform + opacity only.
+   Animating shapes inside a full-screen SVG repaints the whole SVG on every frame, which kept phones and fans busy. */
+.bg-heart {
+  position: absolute;
+  bottom: -48px;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: bg-heart-float linear infinite;
+}
+@keyframes bg-heart-float {
+  0% { transform: translate3d(0, 0, 0) rotate(-8deg); opacity: 0; }
+  12% { opacity: 0.5; }
+  50% { transform: translate3d(var(--sway, 12px), -55vh, 0) rotate(8deg); }
+  88% { opacity: 0.4; }
+  100% { transform: translate3d(calc(var(--sway, 12px) * -1), -115vh, 0) rotate(-6deg); opacity: 0; }
+}
+/* while the big photo is open (blurred backdrop), the hearts pause so the blur is not recomputed on every frame */
+body.photo-open .bg-heart {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Still hearts, resting at a fixed height. */
+  .bg-heart {
     animation: none;
     will-change: auto;
-    opacity: 1;
-    transform: translateY(var(--rest));
-  }
-  .bg-heart-sway {
-    animation: none;
+    opacity: 0.45;
+    bottom: var(--rest, 30%);
   }
 }
 

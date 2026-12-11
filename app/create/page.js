@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Camera, Check, CircleCheck, Copy, Download, ExternalLink, Info, LoaderCircle, Mail, Music, Share2, VolumeX, X } from "lucide-react";
@@ -433,8 +433,8 @@ export default function CreatePage() {
   const envColor = envDef.id === "plain" ? data.envColor || envDef.color : envDef.color;
 
   const previewWrap = `${
-    PREVIEW_STEPS.includes(step) ? "sticky top-0 z-20 -mx-4 bg-[#fff7f5]/[0.97] px-4 py-2 backdrop-blur" : "hidden"
-  } md:sticky md:top-6 md:z-auto md:mx-0 md:block md:self-start md:bg-transparent md:p-0 md:backdrop-blur-none`;
+    PREVIEW_STEPS.includes(step) ? "sticky top-0 z-20 -mx-4 bg-[#fff7f5]/[0.97] px-4 py-2" : "hidden"
+  } md:sticky md:top-6 md:z-auto md:mx-0 md:block md:self-start md:bg-transparent md:p-0`;
 
   return (
     <main className="mx-auto max-w-[96rem] overflow-x-clip px-4 pb-28 pt-5 sm:px-6 md:pb-4">
@@ -946,15 +946,11 @@ export default function CreatePage() {
               <Section footer={navRow}>
                 <div className="grid gap-5 md:grid-cols-2">
                   <div className="flex items-center justify-center rounded-2xl bg-gradient-to-b from-rose-50 to-pink-100 p-6 ring-1 ring-rose-100 md:min-h-[22rem]">
-                    <motion.div
-                      animate={reduce ? undefined : { y: [0, -10, 0] }}
-                      transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                      className="w-full max-w-sm"
-                    >
+                    <div className="float-y w-full max-w-sm">
                       <svg viewBox="-160 -110 320 220" className="w-full drop-shadow-xl" role="img" aria-label={`${envDef.label} envelope`}>
                         <Envelope color={envColor} variant={envDef.id} pattern={envDef.id !== "plain"} id="env-send" open={0} />
                       </svg>
-                    </motion.div>
+                    </div>
                   </div>
 
                   <div className="flex flex-col gap-4">
@@ -1067,7 +1063,7 @@ export default function CreatePage() {
         </motion.div>
 
           {/* Back / Next: pinned to the bottom on phones so Next is always in reach */}
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rose-200/70 bg-white/[0.97] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rose-200/70 bg-white/[0.97] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
             <div className="mx-auto flex max-w-5xl justify-between md:max-w-none">
               {(step > 0 || part > 0) && (
                 <Button3D variant="white" onClick={backClick}>

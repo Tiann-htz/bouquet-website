@@ -13,7 +13,7 @@ export default function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 px-3 pt-3 sm:px-5">
       <nav
-        className="relative mx-auto flex w-full max-w-6xl items-center justify-between gap-3 rounded-full bg-white/85 py-2 pl-3 pr-2.5 shadow-sm ring-1 ring-rose-200/80 backdrop-blur"
+        className="relative mx-auto flex w-full max-w-6xl items-center justify-between gap-3 rounded-full bg-white/90 py-2 pl-3 pr-2.5 shadow-sm ring-1 ring-rose-200/80"
         aria-label="Main"
       >
         <Link href="/" className="flex min-w-0 items-center gap-2" aria-label={`${SITE_NAME} home`}>
