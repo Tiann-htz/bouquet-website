@@ -1,10 +1,10 @@
 ﻿"use client";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Camera, Check, CircleCheck, Copy, Download, ExternalLink, Info, LoaderCircle, Mail, Music, Share2, VolumeX, X } from "lucide-react";
 import Image from "next/image";
 import Button3D from "@/components/Button3D";
-import { QRCodeCanvas } from "qrcode.react";
+import { qrSvg } from "@/lib/qrStyle";
 import { motion, useReducedMotion } from "framer-motion";
 import ClientBouquet from "@/components/ClientBouquet";
 import { FILLER_TYPES } from "@/components/Bouquet";
@@ -162,7 +162,28 @@ export default function CreatePage() {
   const [mailState, setMailState] = useState("idle"); // idle | sending | sent | or an error code from /api/email
   const saveRef = useRef({ key: "", promise: null }); // a bouquet version is saved once, even if the effect runs twice
   const audioRef = useRef(null);
-  const qrRef = useRef(null); // the QR canvas, used by "Download QR"
+  // The bouquet logo for the middle of the QR: undefined = still loading, "" = could not load (the QR is drawn without it).
+  const [qrLogo, setQrLogo] = useState(undefined);
+  useEffect(() => {
+    let alive = true;
+    fetch("/logo.png")
+      .then((r) => r.blob())
+      .then(
+        (blob) =>
+          new Promise((resolve, reject) => {
+            const fr = new FileReader();
+            fr.onload = () => resolve(String(fr.result));
+            fr.onerror = reject;
+            fr.readAsDataURL(blob);
+          }),
+      )
+      .then((url) => alive && setQrLogo(url))
+      .catch(() => alive && setQrLogo(""));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const qrMarkup = useMemo(() => (link && qrLogo !== undefined ? qrSvg(link, { logoHref: qrLogo, px: 600 }) : null), [link, qrLogo]);
 
 
 
@@ -308,12 +329,25 @@ export default function CreatePage() {
     set({ photos: photos.filter((_, idx) => idx !== i) });
   }
 
-  // Save the QR as a PNG (big and sharp, with a white border so phone cameras scan it easily).
-  function downloadQr() {
-    const canvas = qrRef.current;
-    if (!canvas) return;
+  // Save the QR as a PNG: the same design, drawn big and sharp (1200px) with the white border, so it scans easily and prints well.
+  async function downloadQr() {
+    if (!link) return;
+    const svg = qrSvg(link, { logoHref: qrLogo || "", px: 1200 });
+    if (!svg) return;
     const slug = (data.to || "").trim().replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 20);
-    canvas.toBlob((blob) => {
+    const svgUrl = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    try {
+      const img = new window.Image();
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = svgUrl;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 1200;
+      canvas.getContext("2d").drawImage(img, 0, 0, 1200, 1200);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob) return;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -323,7 +357,10 @@ export default function CreatePage() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }, "image/png");
+    } catch {
+    } finally {
+      URL.revokeObjectURL(svgUrl);
+    }
   }
 
   async function shareLink() {
@@ -921,25 +958,24 @@ export default function CreatePage() {
                   </div>
 
                   <div className="flex flex-col gap-4">
-                    <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-rose-200">
-                      {link ? (
-                        <QRCodeCanvas
-                          ref={qrRef}
-                          value={link}
-                          size={600}
-                          marginSize={4}
-                          level="M"
-                          bgColor="#ffffff"
-                          fgColor="#000000"
-                          style={{ width: 176, height: 176 }}
-                          aria-label="QR code for the bouquet link"
-                        />
-                      ) : (
-                        <div className="flex h-44 items-center gap-2 text-sm text-rose-900/70">
-                          <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> Saving your bouquet…
-                        </div>
-                      )}
-                      <p className="text-xs text-rose-900/60">Scan with a phone camera to open the gift</p>
+                    <div className="flex flex-col items-center gap-3 rounded-2xl bg-gradient-to-b from-rose-50 to-pink-100 p-4 shadow-sm ring-1 ring-rose-200">
+                      <div className="rounded-3xl bg-white p-2.5 shadow-[0_10px_28px_-8px_rgba(190,18,60,0.45)] ring-1 ring-rose-200">
+                        {qrMarkup ? (
+                          <div
+                            className="h-48 w-48 overflow-hidden rounded-2xl [&>svg]:block [&>svg]:h-full [&>svg]:w-full"
+                            dangerouslySetInnerHTML={{ __html: qrMarkup }}
+                          />
+                        ) : link && qrLogo !== undefined ? (
+                          <div className="flex h-48 w-48 items-center justify-center p-4 text-center text-sm text-rose-900/70">
+                            This link is too long for a QR code. Use Copy link instead.
+                          </div>
+                        ) : (
+                          <div className="flex h-48 w-48 items-center justify-center gap-2 text-sm text-rose-900/70">
+                            <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> Saving your bouquet…
+                          </div>
+                        )}
+                      </div>
+                      <p className="text-center text-xs text-rose-900/70">Scan with a phone camera to open the gift</p>
                       {link && (
                         <a
                           href={link}
@@ -966,7 +1002,7 @@ export default function CreatePage() {
                           {copied ? "Copied" : "Copy link"}
                         </span>
                       </Button3D>
-                      <Button3D size="sm" variant="white" onClick={downloadQr} disabled={!link}>
+                      <Button3D size="sm" variant="white" onClick={downloadQr} disabled={!qrMarkup}>
                         <span className="inline-flex items-center justify-center gap-2">
                           <Download size={16} aria-hidden="true" /> Download QR
                         </span>
