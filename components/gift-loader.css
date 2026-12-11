@@ -114,8 +114,7 @@
   /* used when the cover lifts */
   transition:
     opacity 0.9s ease-in-out,
-    transform 1.5s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.9s ease-in-out;
+    transform 1.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .gl-badge {
@@ -284,9 +283,10 @@
 }
 
 /* ── the lift: the cover fades slowly while the page behind comes into focus ── */
+/* No animated backdrop-filter / filter blur here: on phones, re-blurring the whole screen on every frame while the hearts
+   and the gift underneath are also moving froze the browser. Only opacity and transform animate now. */
 .gl-leaving {
   pointer-events: none;
-  animation: gl-unblur 1.5s ease-in-out forwards;
 }
 .gl-leaving .gl-bg {
   opacity: 0;
@@ -294,17 +294,6 @@
 .gl-leaving .gl-content {
   opacity: 0;
   transform: scale(1.1);
-  filter: blur(6px);
-}
-@keyframes gl-unblur {
-  from {
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-  }
-  to {
-    -webkit-backdrop-filter: blur(0);
-    backdrop-filter: blur(0);
-  }
 }
 
 /* ── calm mode ────────────────────────────────────────────── */
