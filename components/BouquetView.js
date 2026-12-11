@@ -10,6 +10,7 @@ import LetterPages from "@/components/LetterPages";
 import { Gift, Mic, X } from "lucide-react";
 import Button3D from "@/components/Button3D";
 import { MUSIC, ENVELOPES } from "@/lib/data";
+import { useGiftLoader } from "@/components/GiftLoader";
 
 // Shows one bouquet. `data` is undefined while it loads, null when it was not found, or the bouquet.
 function ViewInner({ data }) {
@@ -468,7 +469,34 @@ function PhotoViewer({ src, index, ratio, onClose }) {
   );
 }
 
+// Tells the "A gift for you" cover (components/GiftLoader.js) when it can lift: the bouquet data has arrived (found or not),
+// the fonts are ready and the photos are downloaded (so the polaroids do not pop in late). It never waits more than a few
+// seconds for those, and two animation frames more, so the hidden gift has been painted before the cover goes away.
+function useGiftReady(data) {
+  const { markReady } = useGiftLoader();
+  useEffect(() => {
+    if (data === undefined) return;
+    let cancelled = false;
+    const photos = Array.isArray(data?.photos) ? data.photos.slice(0, 4) : [];
+    const preload = (src) =>
+      new Promise((resolve) => {
+        const img = new window.Image();
+        img.onload = img.onerror = resolve;
+        img.src = src;
+      });
+    const assets = Promise.all([document.fonts?.ready, ...photos.map(preload)]);
+    const patience = new Promise((resolve) => setTimeout(resolve, 4500));
+    Promise.race([assets, patience]).then(() => {
+      requestAnimationFrame(() => requestAnimationFrame(() => !cancelled && markReady()));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [data, markReady]);
+}
+
 export default function BouquetView({ data }) {
+  useGiftReady(data);
   return (
     <MotionConfig reducedMotion="user">
       <ViewInner data={data} />
