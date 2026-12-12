@@ -9,7 +9,7 @@ import { Background, BACKGROUNDS } from "@/components/Backgrounds";
 import LetterPages from "@/components/LetterPages";
 import { Gift, Mic, X } from "lucide-react";
 import Button3D from "@/components/Button3D";
-import BinDevCredit from "@/components/BinDevCredit";
+import SiteCredit from "@/components/SiteCredit";
 import { MUSIC, ENVELOPES } from "@/lib/data";
 import { detectTier, lowerTier, measureTier } from "@/lib/perf";
 
@@ -264,7 +264,7 @@ function ViewInner({ data }) {
               </div>
         </div>
       </main>
-      <BinDevCredit />
+      <SiteCredit />
       {opened && audioRef.current && (
         <button
           onClick={toggleMusic}
