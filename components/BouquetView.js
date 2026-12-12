@@ -10,6 +10,7 @@ import LetterPages from "@/components/LetterPages";
 import { Gift, Mic, X } from "lucide-react";
 import Button3D from "@/components/Button3D";
 import { MUSIC, ENVELOPES } from "@/lib/data";
+import { detectTier, lowerTier, measureTier } from "@/lib/perf";
 
 // Shows one bouquet. `data` is undefined while it loads, null when it was not found, or the bouquet.
 function ViewInner({ data }) {
@@ -23,6 +24,11 @@ function ViewInner({ data }) {
   const letterRef = useRef(null);
   const [bloomDone, setBloomDone] = useState(false); // the bloom has finished: drop its GPU layers (see .bloom-done in globals.css)
   const [musicOff, setMusicOff] = useState(false); // the visitor paused the music with the button
+  const [tier, setTier] = useState(detectTier); // how heavy the animations may be on this device: "low" | "mid" | "high" (see lib/perf.js)
+  const lite = tier === "low"; // lightest version: still background, the bouquet is one single layer, simple photos
+  const hasData = data !== undefined && data !== null;
+  // A short CPU speed test once the page has shown: a slow phone is moved to a lighter tier (it only ever goes down).
+  useEffect(() => (hasData ? measureTier((measured) => setTier((cur) => lowerTier(cur, measured))) : undefined), [hasData]);
 
   useEffect(
     () => () => {
@@ -71,10 +77,12 @@ function ViewInner({ data }) {
       audioRef.current = a;
     }
 
+    // how long the bloom takes: one soft fade in the lightest tier, otherwise the flowers pop up one after another
+    const bloomMs = lite ? 600 : 0.4 * 1000 + (data.flowers?.length || 0) * 180;
     const finish = () => {
       setOpened(true);
-      timers.current.push(setTimeout(() => setBloomDone(true), 0.4 * 1000 + (data.flowers?.length || 0) * 180 + 1050));
-      setTimeout(() => setShowLetter(true), 0.4 * 1000 + (data.flowers?.length || 0) * 180 + 800);
+      timers.current.push(setTimeout(() => setBloomDone(true), bloomMs + 1050));
+      timers.current.push(setTimeout(() => setShowLetter(true), bloomMs + 800));
     };
 
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -116,7 +124,7 @@ function ViewInner({ data }) {
   return (
     <>
       <div className="fixed inset-0 z-0">
-        <Background id={bgDef.id} color={bgColor} uid="view-bg" layout="auto" animate />
+        <Background id={bgDef.id} color={bgColor} uid="view-bg" layout="auto" animate={!lite} maxHearts={tier === "mid" ? 5 : 11} />
       </div>
       <main
         className={`relative z-10 mx-auto flex min-h-screen flex-col items-center justify-center gap-6 overflow-x-clip px-5 py-10 text-center md:h-dvh md:min-h-0 md:overflow-hidden md:py-4 ${
@@ -197,6 +205,7 @@ function ViewInner({ data }) {
                 >
                   <div aria-hidden="true" className="pointer-events-none absolute inset-x-[14%] bottom-0 h-[7%] bg-[radial-gradient(closest-side,rgba(60,15,35,0.3),transparent)]" />
                   {giftMounted && (
+                  <div className={lite ? "lite-pop" : undefined} /* lightest tier: the whole bouquet is one layer that fades in (see .lite-pop in globals.css) */>
                   <Bouquet
                     flowers={data.flowers}
                     fillers={data.fillers ?? true}
@@ -206,13 +215,14 @@ function ViewInner({ data }) {
                     ribbonStyle={data.ribbonStyle}
                     extra={data.extra}
                     hearts={data.hearts}
-                    animate
+                    animate={!lite}
                     play={false}
-                    className="w-full"
+                    className={lite ? "block h-auto w-full" : "w-full"}
                   />
+                  </div>
                   )}
                 </div>
-                {giftMounted && data.photos?.length > 0 && <PolaroidPhotos photos={data.photos} show={showLetter} />}
+                {giftMounted && data.photos?.length > 0 && <PolaroidPhotos photos={data.photos} show={showLetter} tier={tier} />}
               </div>
               <div ref={letterRef} className={`${showLetter ? "flex" : "hidden md:flex"} relative z-20 w-full scroll-mt-4 flex-col items-center md:w-[min(29rem,38vw)]`}>
                 {showLetter && (
@@ -296,7 +306,7 @@ const PHOTO_SHARE = 0.88;
 const FRAME_EXTRA = 0.26;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
-function PolaroidPhotos({ photos, show }) {
+function PolaroidPhotos({ photos, show, tier }) {
   const list = photos.slice(0, 4);
   const slots = POLAROID_SLOTS[list.length];
   const [ratios, setRatios] = useState({}); // photo url -> width / height of the real photo
@@ -314,6 +324,7 @@ function PolaroidPhotos({ photos, show }) {
           src={src}
           index={i}
           slot={slots[i]}
+          tier={tier}
           show={show}
           ratio={ratios[src]}
           onRatio={(r) => setRatios((prev) => (prev[src] === r ? prev : { ...prev, [src]: r }))}
@@ -324,7 +335,7 @@ function PolaroidPhotos({ photos, show }) {
       {mounted &&
         createPortal(
           <AnimatePresence>
-            {openSrc && <PhotoViewer key={openSrc} src={openSrc} index={openIndex} ratio={ratios[openSrc] || 1} onClose={closeViewer} />}
+            {openSrc && <PhotoViewer key={openSrc} src={openSrc} index={openIndex} ratio={ratios[openSrc] || 1} tier={tier} onClose={closeViewer} />}
           </AnimatePresence>,
           document.body,
         )}
@@ -337,7 +348,8 @@ function PolaroidPhotos({ photos, show }) {
 // The frame takes the shape of the real photo (long, wide or square), so nothing is cut off. Every shape gets about
 // the same area, so a long photo is not huge and a wide one is not tiny. Tapping it opens the big view (PhotoViewer).
 // The outer div only positions it (centered on the slot); the figure inside is what animates.
-function Polaroid({ src, index, slot, show, ratio, onRatio, onOpen }) {
+function Polaroid({ src, index, slot, tier, show, ratio, onRatio, onOpen }) {
+  const lite = tier === "low"; // lightest tier: the photo only fades in (no scale / lift), a smaller shadow, no hover grow
   const [loaded, setLoaded] = useState(false);
   const imgRef = useRef(null);
   const r = ratio || 1;
@@ -380,13 +392,19 @@ function Polaroid({ src, index, slot, show, ratio, onRatio, onOpen }) {
             onOpen();
           }
         }}
-        initial={{ opacity: 0.01, scale: 0.8, y: 18, rotate: slot.r * 2 }}
-        animate={ready ? { opacity: 1, scale: 1, y: 0, rotate: slot.r } : { opacity: 0.01, scale: 0.8, y: 18, rotate: slot.r * 2 }}
-        whileHover={{ scale: 1.05, rotate: 0, transition: { duration: 0.2, delay: 0 } }}
-        whileTap={{ scale: 0.97, transition: { duration: 0.1, delay: 0 } }}
-        transition={{ duration: 0.6, delay: 0.9 + index * 0.25, ease: "easeOut" }}
-        style={{ willChange: "transform, opacity" }}
-        className="relative cursor-zoom-in bg-white p-[6%] pb-[20%] shadow-[0_8px_18px_rgba(90,40,60,0.22),0_1px_3px_rgba(90,40,60,0.2)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-rose-400"
+        initial={lite ? { opacity: 0.01, rotate: slot.r } : { opacity: 0.01, scale: 0.8, y: 18, rotate: slot.r * 2 }}
+        animate={
+          ready
+            ? lite ? { opacity: 1, rotate: slot.r } : { opacity: 1, scale: 1, y: 0, rotate: slot.r }
+            : lite ? { opacity: 0.01, rotate: slot.r } : { opacity: 0.01, scale: 0.8, y: 18, rotate: slot.r * 2 }
+        }
+        whileHover={lite ? undefined : { scale: 1.05, rotate: 0, transition: { duration: 0.2, delay: 0 } }}
+        whileTap={lite ? undefined : { scale: 0.97, transition: { duration: 0.1, delay: 0 } }}
+        transition={lite ? { duration: 0.4, delay: 0.2 + index * 0.12, ease: "easeOut" } : { duration: 0.6, delay: 0.9 + index * 0.25, ease: "easeOut" }}
+        style={lite ? undefined : { willChange: "transform, opacity" }}
+        className={`relative cursor-zoom-in bg-white p-[6%] pb-[20%] ${
+          lite ? "shadow-[0_3px_8px_rgba(90,40,60,0.25)]" : "shadow-[0_8px_18px_rgba(90,40,60,0.22),0_1px_3px_rgba(90,40,60,0.2)]"
+        } outline-offset-2 focus-visible:outline-2 focus-visible:outline-rose-400`}
       >
         <img
           ref={imgRef}
@@ -404,8 +422,9 @@ function Polaroid({ src, index, slot, show, ratio, onRatio, onOpen }) {
 
 // The big view: the page behind goes soft and blurred while the polaroid floats in the middle, in focus.
 // Moving the pointer (or a finger) over it tilts it in 3D with a little shine. Tap outside, press Esc or the X to close.
-function PhotoViewer({ src, index, ratio, onClose }) {
-  const reduce = useReducedMotion();
+function PhotoViewer({ src, index, ratio, tier, onClose }) {
+  // The 3D tilt + shine and the blurred backdrop are only for the strongest tier (they are heavy on a slow phone).
+  const reduce = useReducedMotion() || tier !== "high";
   const mx = useMotionValue(0); // pointer position inside the photo, -0.5 .. 0.5
   const my = useMotionValue(0);
   const spring = { stiffness: 180, damping: 18, mass: 0.6 };
@@ -446,7 +465,7 @@ function PhotoViewer({ src, index, ratio, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label={`Photo ${index + 1}`}
-      className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-rose-950/40 p-4 backdrop-blur-md"
+      className={`fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center p-4 ${tier === "high" ? "bg-rose-950/40 backdrop-blur-md" : "bg-rose-950/75"}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -466,7 +485,7 @@ function PhotoViewer({ src, index, ratio, onClose }) {
         initial={{ opacity: 0, scale: 0.6, y: 50, rotate: -9 }}
         animate={{ opacity: 1, scale: 1, y: 0, rotate: -2 }}
         exit={{ opacity: 0, scale: 0.85, y: 24, rotate: -6 }}
-        transition={{ type: "spring", stiffness: 240, damping: 22 }}
+        transition={tier === "low" ? { duration: 0.22, ease: "easeOut" } : { type: "spring", stiffness: 240, damping: 22 }}
         className="cursor-default"
         onClick={(e) => e.stopPropagation()}
         onPointerMove={move}

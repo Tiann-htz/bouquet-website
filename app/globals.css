@@ -129,6 +129,35 @@ body {
   transform: none;
 }
 
+/* Lightest tier (slow phones, see lib/perf.js): the whole bouquet is ONE layer that fades in with a small grow,
+   instead of 7+ big layers blooming one by one. Much less GPU memory and much less to composite on every frame. */
+.lite-pop {
+  opacity: 0.01; /* not 0: it is painted and rasterized before the reveal */
+  transform: scale(0.9);
+  transform-origin: 50% 90%;
+  will-change: transform, opacity;
+}
+.bloom-play .lite-pop {
+  animation: lite-pop-in 0.7s ease-out 0.25s both;
+}
+@keyframes lite-pop-in {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+.bloom-done .lite-pop {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lite-pop,
+  .bloom-play .lite-pop {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}
+
 /* Floating hearts on the Soft pink background.
    They are plain HTML elements (not shapes inside the big SVG), so they animate on the GPU with transform + opacity only.
    Animating shapes inside a full-screen SVG repaints the whole SVG on every frame, which kept phones and fans busy. */

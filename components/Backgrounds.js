@@ -290,10 +290,10 @@ const RISING = [
   [94, 28, 20, -1, 0.5, 14],
 ];
 
-function RisingHearts({ color }) {
+function RisingHearts({ color, max = RISING.length }) {
   return (
     <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>
-      {RISING.map(([left, size, dur, delay, tone, sway], i) => (
+      {RISING.slice(0, max).map(([left, size, dur, delay, tone, sway], i) => (
         <span
           key={i}
           className={`bg-heart${i >= 8 ? " max-sm:hidden" : ""}`}
@@ -321,7 +321,7 @@ function RisingHearts({ color }) {
 // layout: "mobile" (portrait) | "desktop" (landscape) | "auto" (browser orientation, CSS only).
 // t = optional animation tick (0 = still image).
 // animate = light CSS-only motion (floating hearts on Soft pink); respects reduced motion (see globals.css).
-function BackgroundBase({ id = "softpink", color, t = 0, uid = "bg", layout = "mobile", animate = false }) {
+function BackgroundBase({ id = "softpink", color, t = 0, uid = "bg", layout = "mobile", animate = false, maxHearts = 11 }) {
   const def = BACKGROUNDS.find((b) => b.id === id) || BACKGROUNDS[0];
   const c = color || def.colors[0];
   const rising = animate && def.id === "softpink";
@@ -332,7 +332,7 @@ function BackgroundBase({ id = "softpink", color, t = 0, uid = "bg", layout = "m
     return (
       <div style={{ position: "relative", width: "100%", height: "100%" }}>
         {scene}
-        <RisingHearts color={c} />
+        <RisingHearts color={c} max={maxHearts} />
       </div>
     );
   }
@@ -342,7 +342,7 @@ function BackgroundBase({ id = "softpink", color, t = 0, uid = "bg", layout = "m
       <style>{`.${cls}-m{display:block;width:100%;height:100%}.${cls}-d{display:none;width:100%;height:100%}@media (orientation:landscape){.${cls}-m{display:none}.${cls}-d{display:block}}`}</style>
       <div className={`${cls}-m`}>{rising ? <BakedScene key={`${def.id}-${c}-m`} def={def} color={c} t={t} uid={uid} size="mobile" animate={animate} /> : <Scene def={def} color={c} t={t} uid={uid} size="mobile" animate={animate} />}</div>
       <div className={`${cls}-d`}>{rising ? <BakedScene key={`${def.id}-${c}-d`} def={def} color={c} t={t} uid={uid} size="desktop" animate={animate} /> : <Scene def={def} color={c} t={t} uid={uid} size="desktop" animate={animate} />}</div>
-      {rising && <RisingHearts color={c} />}
+      {rising && <RisingHearts color={c} max={maxHearts} />}
     </div>
   );
 }
