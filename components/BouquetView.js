@@ -128,6 +128,8 @@ function ViewInner({ data }) {
       <div className="fixed inset-0 z-0">
         <Background id={bgDef.id} color={bgColor} uid="view-bg" layout="auto" animate={!lite} maxHearts={tier === "mid" ? 5 : 11} />
       </div>
+      {/* The credit sits at the very bottom of this wrapper, i.e. at the bottom of the page (not fixed to the screen, so it never floats with the music button). */}
+      <div className="relative">
       <main
         className={`relative z-10 mx-auto flex min-h-screen flex-col items-center justify-center gap-6 overflow-x-clip px-5 pb-20 pt-10 text-center md:h-dvh md:min-h-0 md:overflow-hidden md:py-4 ${
           opened ? "max-w-7xl" : "max-w-xl"
@@ -266,6 +268,7 @@ function ViewInner({ data }) {
         </div>
       </main>
       <SiteCredit background={bgDef.id} color={bgColor} />
+      </div>
       {opened && audioRef.current && (
         <button
           onClick={toggleMusic}
@@ -468,7 +471,7 @@ function PhotoViewer({ src, index, ratio, tier, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label={`Photo ${index + 1}`}
-      className={`fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center p-4 ${tier === "high" ? "bg-rose-950/40 backdrop-blur-md" : "bg-rose-950/75"}`}
+      className={`fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center p-4 ${tier === "high" ? "bg-black/40 backdrop-blur-md" : "bg-black/70"}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -497,7 +500,7 @@ function PhotoViewer({ src, index, ratio, tier, onClose }) {
       >
         <motion.figure
           style={reduce ? undefined : { rotateX: rotX, rotateY: rotY, transformPerspective: 900 }}
-          className="relative overflow-hidden bg-white p-[6%] pb-[20%] shadow-[0_30px_70px_-10px_rgba(40,10,30,0.65),0_4px_14px_rgba(40,10,30,0.3)]"
+          className="relative overflow-hidden bg-white p-[6%] pb-[20%] shadow-[0_30px_70px_-10px_rgba(0,0,0,0.6),0_4px_14px_rgba(0,0,0,0.3)]"
         >
           <img src={src} alt={`Photo ${index + 1}`} style={{ aspectRatio: ratio }} className="block w-full object-cover" draggable={false} />
           {!reduce && <motion.div aria-hidden="true" style={{ background: glare }} className="pointer-events-none absolute inset-0" />}

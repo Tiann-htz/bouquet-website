@@ -21,16 +21,21 @@ export function LoaderScreen({ leaving = false }) {
       role="status"
       aria-live="polite"
       aria-label={`Loading ${SITE_NAME}`}
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center gap-5 transition-opacity ease-out motion-reduce:transition-none ${
+      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 px-4 transition-opacity ease-out motion-reduce:transition-none sm:gap-5 ${
         leaving ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
       style={{ background: "radial-gradient(circle at top, #ffe4ec 0%, #fff7f5 55%)", transitionDuration: `${FADE_MS}ms` }}
     >
-      <div className="gift-loader-logo flex h-24 w-24 items-center justify-center rounded-full bg-white shadow-[0_10px_30px_-8px_rgba(190,24,88,0.35)] ring-1 ring-rose-100">
+      <div className="gift-loader-logo flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-[0_10px_30px_-8px_rgba(190,24,88,0.35)] ring-1 ring-rose-100 sm:h-24 sm:w-24 md:h-28 md:w-28">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.png" alt="" width={160} height={160} decoding="async" className="block h-16 w-16" draggable={false} />
+        <img src="/logo.png" alt="" width={160} height={160} decoding="async" className="block h-14 w-14 sm:h-16 sm:w-16 md:h-20 md:w-20" draggable={false} />
       </div>
-      <p className="font-script text-3xl text-rose-700">{SITE_NAME}</p>
+      {/* Same brand mark as the landing page: small caps, wide spacing, a thin line on each side. */}
+      <p className="flex items-center gap-3 font-[family-name:var(--font-ui)] text-sm font-semibold uppercase tracking-[0.32em] text-rose-700 sm:text-base md:text-lg">
+        <span className="h-px w-8 bg-rose-300 sm:w-12 md:w-16" aria-hidden="true" />
+        {SITE_NAME}
+        <span className="h-px w-8 bg-rose-300 sm:w-12 md:w-16" aria-hidden="true" />
+      </p>
     </div>
   );
 }
