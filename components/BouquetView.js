@@ -128,7 +128,7 @@ function ViewInner({ data }) {
         <Background id={bgDef.id} color={bgColor} uid="view-bg" layout="auto" animate={!lite} maxHearts={tier === "mid" ? 5 : 11} />
       </div>
       <main
-        className={`relative z-10 mx-auto flex min-h-screen flex-col items-center justify-center gap-6 overflow-x-clip px-5 py-10 text-center md:h-dvh md:min-h-0 md:overflow-hidden md:py-4 ${
+        className={`relative z-10 mx-auto flex min-h-screen flex-col items-center justify-center gap-6 overflow-x-clip px-5 pb-20 pt-10 text-center md:h-dvh md:min-h-0 md:overflow-hidden md:py-4 ${
           opened ? "max-w-7xl" : "max-w-xl"
         }`}
       >
