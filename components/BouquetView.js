@@ -346,7 +346,9 @@ function Polaroid({ src, index, slot, show, ratio, onRatio, onOpen }) {
     (img) => {
       if (!img.naturalWidth || !img.naturalHeight) return;
       onRatio(img.naturalWidth / img.naturalHeight);
-      setLoaded(true);
+      // decode now (while the polaroid is still invisible), so the first visible frame does not have to
+      if (img.decode) img.decode().then(() => setLoaded(true), () => setLoaded(true));
+      else setLoaded(true);
     },
     [onRatio],
   );
@@ -378,11 +380,12 @@ function Polaroid({ src, index, slot, show, ratio, onRatio, onOpen }) {
             onOpen();
           }
         }}
-        initial={{ opacity: 0, scale: 0.8, y: 18, rotate: slot.r * 2 }}
-        animate={ready ? { opacity: 1, scale: 1, y: 0, rotate: slot.r } : { opacity: 0, scale: 0.8, y: 18, rotate: slot.r * 2 }}
+        initial={{ opacity: 0.01, scale: 0.8, y: 18, rotate: slot.r * 2 }}
+        animate={ready ? { opacity: 1, scale: 1, y: 0, rotate: slot.r } : { opacity: 0.01, scale: 0.8, y: 18, rotate: slot.r * 2 }}
         whileHover={{ scale: 1.05, rotate: 0, transition: { duration: 0.2, delay: 0 } }}
         whileTap={{ scale: 0.97, transition: { duration: 0.1, delay: 0 } }}
-        transition={{ duration: 0.6, delay: 0.3 + index * 0.25, ease: "easeOut" }}
+        transition={{ duration: 0.6, delay: 0.9 + index * 0.25, ease: "easeOut" }}
+        style={{ willChange: "transform, opacity" }}
         className="relative cursor-zoom-in bg-white p-[6%] pb-[20%] shadow-[0_8px_18px_rgba(90,40,60,0.22),0_1px_3px_rgba(90,40,60,0.2)] outline-offset-2 focus-visible:outline-2 focus-visible:outline-rose-400"
       >
         <img

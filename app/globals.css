@@ -84,10 +84,12 @@ body {
 
 /* Bouquet bloom (CSS only, runs on the compositor). Heads stay hidden until the bouquet gets .bloom-play. */
 .bloom-head {
+  /* Waiting state: full size but at 1% opacity (invisible). NOT scale(0): a zero-size layer is skipped by the browser, so its first
+     paint/raster would happen at the moment the flower pops up (a hitch for every flower). Full size = painted + rasterized beforehand.
+     Once .bloom-play is on, the animation below starts each head from scale(0) (animation-fill 'both' holds it there during its delay). */
   opacity: 0.01;
-  transform: scale(0);
   /* The bouquet only exists after the tap (see giftMounted in BouquetView), so the heads can get their GPU layers right away:
-     they are rasterized while the envelope opens, not at the moment the flowers pop up. .bloom-done drops them again. */
+     they are rasterized while the envelope opens, not at the moment the flowers pop up. */
   will-change: transform, opacity;
 }
 .bloom-play .bloom-head {
@@ -119,13 +121,12 @@ body {
   .float-y { animation: none; will-change: auto; }
 }
 
-/* After the bloom has finished, BouquetView adds .bloom-done: the heads rest in their final state and the browser
-   can drop the extra GPU layers (will-change) it was keeping for every flower. */
+/* After the bloom has finished, BouquetView adds .bloom-done: the heads rest in their final state. They KEEP their GPU layers
+   (no will-change reset): dropping them right then repainted the whole bouquet exactly while the letter and photos appear. */
 .bloom-done .bloom-head {
   animation: none;
   opacity: 1;
   transform: none;
-  will-change: auto;
 }
 
 /* Floating hearts on the Soft pink background.
