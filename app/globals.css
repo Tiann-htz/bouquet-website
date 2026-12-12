@@ -86,9 +86,11 @@ body {
 .bloom-head {
   opacity: 0.01;
   transform: scale(0);
+  /* The bouquet only exists after the tap (see giftMounted in BouquetView), so the heads can get their GPU layers right away:
+     they are rasterized while the envelope opens, not at the moment the flowers pop up. .bloom-done drops them again. */
+  will-change: transform, opacity;
 }
 .bloom-play .bloom-head {
-  will-change: transform, opacity; /* GPU layers only while the bloom actually plays (not for the hidden bouquet on a phone) */
   animation: bloom-in 0.75s cubic-bezier(0.34, 1.45, 0.64, 1) var(--bloom-delay, 0s) both;
 }
 @keyframes bloom-in {

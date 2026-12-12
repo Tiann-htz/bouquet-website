@@ -59,7 +59,7 @@ function ViewInner({ data }) {
   function open() {
     if (opening) return;
     setOpening(true);
-    timers.current.push(setTimeout(() => setGiftMounted(true), 60));
+    setGiftMounted(true); // build the hidden bouquet + photos now, BEFORE the envelope animation starts (see below)
 
     // music starts only after the first tap (browser autoplay rule)
     const track = MUSIC.find((m) => m.id === data.music);
@@ -85,9 +85,14 @@ function ViewInner({ data }) {
 
     // 1) the flap opens, 2) the letter card slides up, 3) the bouquet blooms.
     // Each step only flips a value: the envelope layers animate with CSS transforms (see AnimatedEnvelope).
-    setStep(1);
-    timers.current.push(setTimeout(() => setStep(2), 800));
-    timers.current.push(setTimeout(finish, 800 + 800 + 350));
+    const begin = () => {
+      setStep(1);
+      timers.current.push(setTimeout(() => setStep(2), 800));
+      timers.current.push(setTimeout(finish, 800 + 800 + 350));
+    };
+    // The heavy bouquet is built right after the tap. Start the envelope animation only once that has been painted (two animation frames,
+    // so it adapts to the speed of the phone). Building it in the middle of the animation was the lag.
+    requestAnimationFrame(() => requestAnimationFrame(() => timers.current.push(setTimeout(begin, 120))));
   }
 
   if (data === undefined) return null;
