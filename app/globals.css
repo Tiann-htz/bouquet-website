@@ -349,3 +349,22 @@ body.photo-open .bg-heart {
     animation-duration: 0.01s;
   }
 }
+
+/* Loader (GiftLoader.js): the logo circle slowly "breathes" while the gift loads. */
+.gift-loader-logo {
+  animation: gift-loader-breathe 2.2s ease-in-out infinite;
+}
+@keyframes gift-loader-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.07);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gift-loader-logo {
+    animation: none;
+  }
+}

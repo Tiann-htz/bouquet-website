@@ -10,6 +10,7 @@ import LetterPages from "@/components/LetterPages";
 import { Gift, Mic, X } from "lucide-react";
 import Button3D from "@/components/Button3D";
 import SiteCredit from "@/components/SiteCredit";
+import GiftLoader from "@/components/GiftLoader";
 import { MUSIC, ENVELOPES } from "@/lib/data";
 import { detectTier, lowerTier, measureTier } from "@/lib/perf";
 
@@ -264,7 +265,7 @@ function ViewInner({ data }) {
               </div>
         </div>
       </main>
-      <SiteCredit />
+      <SiteCredit background={bgDef.id} color={bgColor} />
       {opened && audioRef.current && (
         <button
           onClick={toggleMusic}
@@ -507,9 +508,13 @@ function PhotoViewer({ src, index, ratio, tier, onClose }) {
 }
 
 export default function BouquetView({ data }) {
+  // The gift is only built once the loader says so (data is here + the loader has shown long enough), never at the same time as the loader.
+  const [revealed, setRevealed] = useState(false);
+  const reveal = useCallback(() => setRevealed(true), []);
   return (
     <MotionConfig reducedMotion="user">
-      <ViewInner data={data} />
+      {revealed && data !== undefined && <ViewInner data={data} />}
+      <GiftLoader ready={data !== undefined} onMount={reveal} />
     </MotionConfig>
   );
 }

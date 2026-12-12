@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import BouquetView from "@/components/BouquetView";
+import { LoaderScreen } from "@/components/GiftLoader";
 import { decodeBouquet } from "@/lib/encode";
 
 // Old links keep working: the whole bouquet is encoded inside ?d=
@@ -19,7 +20,7 @@ function EncodedView() {
 
 export default function ViewPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoaderScreen />}>
       <EncodedView />
     </Suspense>
   );
