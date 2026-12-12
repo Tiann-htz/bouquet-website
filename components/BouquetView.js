@@ -15,6 +15,7 @@ import { MUSIC, ENVELOPES } from "@/lib/data";
 function ViewInner({ data }) {
   const [opening, setOpening] = useState(false);
   const [opened, setOpened] = useState(false);
+  const [giftMounted, setGiftMounted] = useState(false); // the heavy bouquet + photos are only built after the tap (a phone with other apps open could not carry them at page load)
   const [showLetter, setShowLetter] = useState(false);
   const [step, setStep] = useState(0); // envelope: 0 = closed, 1 = flap open, 2 = letter slid out (CSS animates between steps)
   const timers = useRef([]);
@@ -58,6 +59,7 @@ function ViewInner({ data }) {
   function open() {
     if (opening) return;
     setOpening(true);
+    timers.current.push(setTimeout(() => setGiftMounted(true), 60));
 
     // music starts only after the first tap (browser autoplay rule)
     const track = MUSIC.find((m) => m.id === data.music);
@@ -169,8 +171,8 @@ function ViewInner({ data }) {
               </div>
         </div>
 
-        {/* Open view: mounted from the start (hidden), so the heavy bouquet is built and painted BEFORE the tap.
-            Opening only flips opacity and starts the CSS bloom: no big mount in the middle of the animation. */}
+        {/* Open view: the heavy bouquet + photos are built right after the tap (hidden), during the ~2s envelope animation,
+            so they are painted BEFORE the reveal. Opening then only flips opacity and starts the CSS bloom. */}
         <div
           className={`flex w-full flex-col items-center gap-8 md:flex-row md:justify-center md:gap-8 lg:gap-12 ${
             opened
@@ -189,6 +191,7 @@ function ViewInner({ data }) {
                   }`}
                 >
                   <div aria-hidden="true" className="pointer-events-none absolute inset-x-[14%] bottom-0 h-[7%] bg-[radial-gradient(closest-side,rgba(60,15,35,0.3),transparent)]" />
+                  {giftMounted && (
                   <Bouquet
                     flowers={data.flowers}
                     fillers={data.fillers ?? true}
@@ -202,8 +205,9 @@ function ViewInner({ data }) {
                     play={false}
                     className="w-full"
                   />
+                  )}
                 </div>
-                {data.photos?.length > 0 && <PolaroidPhotos photos={data.photos} show={showLetter} />}
+                {giftMounted && data.photos?.length > 0 && <PolaroidPhotos photos={data.photos} show={showLetter} />}
               </div>
               <div ref={letterRef} className={`${showLetter ? "flex" : "hidden md:flex"} relative z-20 w-full scroll-mt-4 flex-col items-center md:w-[min(29rem,38vw)]`}>
                 {showLetter && (
