@@ -137,8 +137,6 @@
     0 0 0 2px rgba(190, 18, 60, 0.22),
     0 0 0 7px rgba(255, 255, 255, 0.7),
     0 18px 38px -8px rgba(190, 18, 60, 0.45);
-  will-change: transform;
-  animation: gl-breathe 3.6s ease-in-out infinite;
 }
 .gl-disc img {
   display: block;
@@ -334,4 +332,9 @@
     filter: none;
     transition-duration: 0.4s;
   }
+}
+
+/* The page's floating hearts stay off while the cover is up (GiftLoader.js sets this class on <html>). */
+html.gift-loading .bg-heart {
+  display: none;
 }
