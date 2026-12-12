@@ -10,7 +10,6 @@ import LetterPages from "@/components/LetterPages";
 import { Gift, Mic, X } from "lucide-react";
 import Button3D from "@/components/Button3D";
 import { MUSIC, ENVELOPES } from "@/lib/data";
-import { useGiftLoader } from "@/components/GiftLoader";
 
 // Shows one bouquet. `data` is undefined while it loads, null when it was not found, or the bouquet.
 function ViewInner({ data }) {
@@ -119,7 +118,7 @@ function ViewInner({ data }) {
       >
         {/* Closed card: fades out with plain CSS once the gift is opened (it stays mounted, nothing is rebuilt). */}
         <div
-          className={`flex w-[min(21.5rem,100%)] flex-col items-center rounded-[2rem] bg-gradient-to-b from-[#fffbf8] via-[#fff3f5] to-[#ffe6ee] px-6 pb-7 pt-8 shadow-[0_28px_64px_-14px_rgba(15,5,35,0.6),0_6px_16px_rgba(15,5,35,0.18)] ring-1 ring-white/70 transition-[opacity,transform,visibility] duration-500 ${
+          className={`gift-card-in flex w-[min(21.5rem,100%)] flex-col items-center rounded-[2rem] bg-gradient-to-b from-[#fffbf8] via-[#fff3f5] to-[#ffe6ee] px-6 pb-7 pt-8 shadow-[0_28px_64px_-14px_rgba(15,5,35,0.6),0_6px_16px_rgba(15,5,35,0.18)] ring-1 ring-white/70 transition-[opacity,transform,visibility] duration-500 ${
             opened ? "pointer-events-none invisible absolute translate-y-10 scale-90 opacity-0" : "relative"
           }`}
           aria-hidden={opened}
@@ -474,34 +473,7 @@ function PhotoViewer({ src, index, ratio, onClose }) {
   );
 }
 
-// Tells the "A gift for you" cover (components/GiftLoader.js) when it can lift: the bouquet data has arrived (found or not),
-// the fonts are ready and the photos are downloaded (so the polaroids do not pop in late). It never waits more than a few
-// seconds for those, and two animation frames more, so the hidden gift has been painted before the cover goes away.
-function useGiftReady(data) {
-  const { markReady } = useGiftLoader();
-  useEffect(() => {
-    if (data === undefined) return;
-    let cancelled = false;
-    const photos = Array.isArray(data?.photos) ? data.photos.slice(0, 4) : [];
-    const preload = (src) =>
-      new Promise((resolve) => {
-        const img = new window.Image();
-        img.onload = img.onerror = resolve;
-        img.src = src;
-      });
-    const assets = Promise.all([document.fonts?.ready, ...photos.map(preload)]);
-    const patience = new Promise((resolve) => setTimeout(resolve, 4500));
-    Promise.race([assets, patience]).then(() => {
-      requestAnimationFrame(() => requestAnimationFrame(() => !cancelled && markReady()));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [data, markReady]);
-}
-
 export default function BouquetView({ data }) {
-  useGiftReady(data);
   return (
     <MotionConfig reducedMotion="user">
       <ViewInner data={data} />

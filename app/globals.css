@@ -300,3 +300,20 @@ body.photo-open .bg-heart {
     transition: none;
   }
 }
+
+/* "Open the gift" card: a simple fade-in on load (opacity + a tiny rise). 'backwards' = it does not hold its end state afterwards,
+   so the card's own fade-out when the gift opens still works. */
+.gift-card-in {
+  animation: gift-card-in 0.7s ease-out backwards;
+}
+@keyframes gift-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gift-card-in {
+    animation-duration: 0.01s;
+  }
+}
