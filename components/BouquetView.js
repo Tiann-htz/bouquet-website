@@ -259,14 +259,11 @@ function ViewInner({ data }) {
                     onClick={openLetter}
                     aria-label="Read the letter"
                     tabIndex={letterOpen ? -1 : 0}
-                    className={`absolute bottom-[2%] left-1/2 z-30 w-[30%] -translate-x-1/2 cursor-pointer transition-[opacity,transform] duration-300 hover:scale-105 active:scale-95 ${
+                    className={`absolute bottom-[3%] left-[61%] z-30 w-[19%] rotate-6 cursor-pointer drop-shadow-md transition-[opacity,scale,translate,rotate] duration-300 ease-out hover:-translate-y-1 hover:rotate-2 hover:scale-110 active:scale-95 ${
                       letterOpen ? "pointer-events-none opacity-0" : "opacity-100"
                     }`}
                   >
                     <AnimatedEnvelope color={envColor} variant={envDef.id} pattern={envDef.id !== "plain"} seed={1} id="view-env-mini" step={2} />
-                    <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-3 py-1 font-[family-name:var(--font-ui)] text-[0.7rem] font-medium text-rose-800 shadow-md ring-1 ring-rose-200/70">
-                      Read the letter
-                    </span>
                   </button>
                 )}
               </div>
