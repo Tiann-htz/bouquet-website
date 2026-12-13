@@ -41,6 +41,7 @@ function ViewInner({ data }) {
   const miniRef = useRef(null);
   const [letterOpen, setLetterOpen] = useState(false);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
+  const [cardGone, setCardGone] = useState(false); // the closed card has faded out and is removed (see below)
   const [bloomDone, setBloomDone] = useState(false); // the bloom has finished: drop its GPU layers (see .bloom-done in globals.css)
   const [musicOff, setMusicOff] = useState(false); // the visitor paused the music with the button
   const [tier, setTier] = useState(detectTier); // how heavy the animations may be on this device: "low" | "mid" | "high" (see lib/perf.js)
@@ -102,6 +103,7 @@ function ViewInner({ data }) {
     const bloomMs = lite ? 600 : 0.4 * 1000 + (data.flowers?.length || 0) * 180;
     const finish = () => {
       setOpened(true);
+      timers.current.push(setTimeout(() => setCardGone(true), bloomMs + 1700)); // after the letter has popped up (it covers the page), so removing the card is not seen as a hitch
       timers.current.push(setTimeout(() => setBloomDone(true), bloomMs + 1050));
       timers.current.push(setTimeout(() => setShowLetter(true), bloomMs + 800));
       timers.current.push(setTimeout(openLetter, bloomMs + 1000));
@@ -158,7 +160,8 @@ function ViewInner({ data }) {
           opened ? "max-w-7xl" : "max-w-xl"
         }`}
       >
-        {/* Closed card: fades out with plain CSS once the gift is opened (it stays mounted, nothing is rebuilt). */}
+        {/* Closed card: fades out with plain CSS once the gift is opened, and is removed (cardGone) after the letter has popped up: its envelope drawing is thousands of DOM nodes that the page flip does not need. */}
+        {!cardGone && (
         <div
           className={`gift-card-in flex w-[min(21.5rem,100%)] flex-col items-center rounded-[2rem] bg-gradient-to-b from-[#fffbf8] via-[#fff3f5] to-[#ffe6ee] px-6 pb-7 pt-8 shadow-[0_28px_64px_-14px_rgba(15,5,35,0.6),0_6px_16px_rgba(15,5,35,0.18)] ring-1 ring-white/70 transition-[opacity,transform,visibility] duration-500 ${
             opened ? "pointer-events-none invisible absolute translate-y-10 scale-90 opacity-0" : "relative"
@@ -210,6 +213,7 @@ function ViewInner({ data }) {
                 <p className="text-xs text-rose-900/50">or tap the envelope</p>
               </div>
         </div>
+        )}
 
         {/* Open view: the heavy bouquet + photos are built right after the tap (hidden), during the ~2s envelope animation,
             so they are painted BEFORE the reveal. Opening then only flips opacity and starts the CSS bloom. */}
@@ -227,7 +231,7 @@ function ViewInner({ data }) {
               <div className="relative h-[calc(var(--sw)*1.45)] w-(--sw) shrink-0 [--sw:min(96vw,28rem,calc(74dvh/1.45))] md:h-(--stage) md:w-(--stage) md:[--stage:min(86dvh,74vw,52rem)]">
                 <div
                   className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 md:top-[52%] ${
-                    data.photos?.length > 0 ? "pointer-events-none z-20 w-[72%] md:w-[64%]" : "w-[86%] md:w-[82%]" /* with photos: the bouquet is in front of the polaroids (z-10); clicks pass through its empty corners to them */
+                    data.photos?.length > 0 ? "pointer-events-none z-20 w-[77%] md:w-[67%]" : "w-[86%] md:w-[82%]" /* with photos: the bouquet is in front of the polaroids (z-10); clicks pass through its empty corners to them */
                   }`}
                 >
                   <div aria-hidden="true" className="pointer-events-none absolute inset-x-[14%] bottom-0 h-[7%] bg-[radial-gradient(closest-side,rgba(60,15,35,0.3),transparent)]" />
@@ -316,7 +320,7 @@ function LetterViewer({ data, tier, origin, audioRef, onClose }) {
       role="dialog"
       aria-modal="true"
       aria-label="Letter"
-      className={`fixed inset-0 z-[70] flex items-center justify-center p-4 ${tier === "high" ? "bg-black/40 backdrop-blur-md" : "bg-black/70"}`}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4" /* no backdrop blur here: the cards animate on top of it, and a blurred backdrop gets recomputed on every frame of the page flip */
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -374,21 +378,21 @@ function LetterViewer({ data, tier, origin, audioRef, onClose }) {
 // r is its tilt in degrees and w its width in % of the stage. The slots change with the number of photos, so one photo
 // is bigger, and two or three still look arranged. Nothing stacks into a column, so the page never has to scroll.
 const POLAROID_SLOTS = {
-  1: [{ x: 15, y: 79, r: -5, w: 34 }],
+  1: [{ x: 15, y: 79, r: -5, w: 31 }],
   2: [
-    { x: 17, y: 25, r: -6, w: 29 },
-    { x: 83, y: 76, r: 5, w: 29 },
+    { x: 17, y: 25, r: -6, w: 26 },
+    { x: 83, y: 76, r: 5, w: 26 },
   ],
   3: [
-    { x: 16, y: 22, r: -6, w: 27 },
-    { x: 85, y: 42, r: 5, w: 27 },
-    { x: 16, y: 83, r: 3, w: 27 },
+    { x: 16, y: 22, r: -6, w: 24 },
+    { x: 85, y: 42, r: 5, w: 24 },
+    { x: 16, y: 83, r: 3, w: 24 },
   ],
   4: [
-    { x: 15, y: 20, r: -6, w: 26 },
-    { x: 85, y: 17, r: 5, w: 26 },
-    { x: 12, y: 84, r: 4, w: 26 },
-    { x: 85, y: 81, r: -5, w: 26 },
+    { x: 15, y: 20, r: -6, w: 23 },
+    { x: 85, y: 25, r: 5, w: 23 },
+    { x: 12, y: 84, r: 4, w: 23 },
+    { x: 85, y: 81, r: -5, w: 23 },
   ],
 };
 
@@ -396,21 +400,21 @@ const POLAROID_SLOTS = {
 // y is in % of the stage HEIGHT here; the bottom right is left to the mini envelope when there are fewer than 4 photos.
 const PHONE_ASPECT = 1.45;
 const PHONE_SLOTS = {
-  1: [{ x: 24, y: 87, r: -5, w: 36 }],
+  1: [{ x: 24, y: 87, r: -5, w: 32 }],
   2: [
-    { x: 24, y: 12, r: -6, w: 31 },
-    { x: 24, y: 88, r: 4, w: 31 },
+    { x: 24, y: 12, r: -6, w: 28 },
+    { x: 24, y: 88, r: 4, w: 28 },
   ],
   3: [
-    { x: 24, y: 12, r: -6, w: 30 },
-    { x: 76, y: 12, r: 5, w: 30 },
-    { x: 24, y: 88, r: 3, w: 30 },
+    { x: 24, y: 12, r: -6, w: 27 },
+    { x: 77, y: 18, r: 5, w: 27 },
+    { x: 24, y: 88, r: 3, w: 27 },
   ],
   4: [
-    { x: 24, y: 12, r: -6, w: 28 },
-    { x: 76, y: 12, r: 5, w: 28 },
-    { x: 24, y: 88, r: 4, w: 28 },
-    { x: 80, y: 90, r: -5, w: 24 },
+    { x: 24, y: 12, r: -6, w: 25 },
+    { x: 77, y: 18, r: 5, w: 25 },
+    { x: 24, y: 88, r: 4, w: 25 },
+    { x: 80, y: 90, r: -5, w: 22 },
   ],
 };
 
