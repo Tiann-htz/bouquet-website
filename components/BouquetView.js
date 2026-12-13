@@ -517,7 +517,7 @@ export default function BouquetView({ data }) {
   return (
     <MotionConfig reducedMotion="user">
       {revealed && data !== undefined && <ViewInner data={data} />}
-      <GiftLoader ready={data !== undefined} onMount={reveal} />
+      <GiftLoader ready={data !== undefined} onMount={reveal} preload={data?.envelope === "rose" ? ["/envelopes/rose-pattern.webp"] : []} />
     </MotionConfig>
   );
 }

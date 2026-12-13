@@ -36,7 +36,8 @@ const LetterArt = memo(function LetterArt({ p }) {
   return <LetterCard p={p} />;
 });
 const PocketArt = memo(function PocketArt({ p, seed, id, pattern, variant }) {
-  return <EnvelopePocket p={p} seed={seed} id={id} pattern={pattern} variant={variant} />;
+  // baked: the gift page shows heavy patterns (the rose one) as a pre-made image, see EnvelopePattern in Envelope.js
+  return <EnvelopePocket p={p} seed={seed} id={id} pattern={pattern} variant={variant} baked />;
 });
 const OutsideFlapArt = memo(function OutsideFlapArt({ p }) {
   return (

@@ -41,10 +41,12 @@ export function LoaderScreen({ leaving = false }) {
 }
 
 // `ready` = the gift data has arrived (a bouquet, or null when it was not found). `onMount` = tells the page to build the gift now.
-export default function GiftLoader({ ready, onMount }) {
+export default function GiftLoader({ ready, onMount, preload = [] }) {
   const [phase, setPhase] = useState("loading");
   const [minDone, setMinDone] = useState(false);
   const [logoReady, setLogoReady] = useState(false);
+  const [extraReady, setExtraReady] = useState(false);
+  const preloadKey = preload.filter(Boolean).join("|");
 
   useEffect(() => {
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -56,11 +58,37 @@ export default function GiftLoader({ ready, onMount }) {
     return () => clearTimeout(timer);
   }, []);
 
+  // Images the gift needs right away (for example the baked envelope pattern): loaded while the loader shows, so they do not pop in later.
+  // Starts once the gift data is here (only then we know which ones). A slow network never holds the loader more than 4 s.
   useEffect(() => {
-    if (phase !== "loading" || !ready || !minDone || !logoReady) return;
+    if (!ready) return;
+    const urls = preloadKey ? preloadKey.split("|") : [];
+    if (!urls.length) {
+      setExtraReady(true);
+      return;
+    }
+    const cap = setTimeout(() => setExtraReady(true), 4000);
+    Promise.all(
+      urls.map(
+        (u) =>
+          new Promise((res) => {
+            const im = new Image();
+            im.onload = im.onerror = res;
+            im.src = u;
+          })
+      )
+    ).then(() => {
+      clearTimeout(cap);
+      setExtraReady(true);
+    });
+    return () => clearTimeout(cap);
+  }, [ready, preloadKey]);
+
+  useEffect(() => {
+    if (phase !== "loading" || !ready || !minDone || !logoReady || !extraReady) return;
     setPhase("mounting");
     onMount();
-  }, [phase, ready, minDone, logoReady, onMount]);
+  }, [phase, ready, minDone, logoReady, extraReady, onMount]);
 
   useEffect(() => {
     if (phase === "mounting") {

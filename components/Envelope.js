@@ -189,9 +189,19 @@ function Twig({ x, y, rot = 0, L = 40, p }) {
 
 // ---------------------------------------------------------------------------------------------
 // The flower / leaf pattern, drawn inside the body rectangle (clipped by the caller)
-export function EnvelopePattern({ p, seed = 1, variant = "lavender" }) {
+export function EnvelopePattern({ p, seed = 1, variant = "lavender", baked = false }) {
   if (variant === "magnolia") return <MagnoliaPattern p={p} seed={seed} />;
-  if (variant === "rose") return <RosePattern p={p} seed={seed} />;
+  // The rose pattern is ~11,700 SVG nodes (a full Rose flower copied ~16 times), far too heavy for a phone, and it never changes
+  // (fixed color, seed 1). With `baked` (the gift page) it is drawn as ONE image instead (public/envelopes/rose-pattern.webp, 900x600, ~54 KB).
+  // To re-make it (if RosePattern or the rose envelope color changes): render <RosePattern p={palette("#f9c6d3")} seed={1} /> in an <svg viewBox="-150 -100 300 200">
+  // at 900x600 on a transparent page, screenshot it with a transparent background, convert to WebP (sharp, quality 88, alpha 100) and replace that file.
+  if (variant === "rose") {
+    return baked ? (
+      <image href="/envelopes/rose-pattern.webp" x={-HW} y={-HH} width={HW * 2} height={HH * 2} preserveAspectRatio="none" decoding="async" />
+    ) : (
+      <RosePattern p={p} seed={seed} />
+    );
+  }
   if (variant === "floral") return <FloralPattern />;
   if (variant === "valentine") return <ValentinePattern />;
   const j = (m, a) => (rnd(seed * 3.7 + m) - 0.5) * a;
@@ -243,7 +253,7 @@ export function EnvelopePattern({ p, seed = 1, variant = "lavender" }) {
 
 // ---------------------------------------------------------------------------------------------
 // Front pocket: patterned front, two darker side flaps, soft outline.
-export function EnvelopePocket({ p, seed = 1, id = "env", pattern = true, variant = "lavender" }) {
+export function EnvelopePocket({ p, seed = 1, id = "env", pattern = true, variant = "lavender", baked = false }) {
   const clip = `${id}-body`;
   const L = `M${-HW} ${-HH}L${-118} -80V${HH}H${-HW}Z`;
   const R = `M${HW} ${-HH}L${118} -80V${HH}H${HW}Z`;
@@ -256,7 +266,7 @@ export function EnvelopePocket({ p, seed = 1, id = "env", pattern = true, varian
       </defs>
       <g clipPath={`url(#${clip})`}>
         <rect x={-HW} y={-HH} width={HW * 2} height={HH * 2} fill={variant !== "lavender" ? mix(p.mid, p.light, 0.5) : mix(p.pale, "#ffffff", 0.55)} />
-        {pattern && <EnvelopePattern p={p} seed={seed} variant={variant} />}
+        {pattern && <EnvelopePattern p={p} seed={seed} variant={variant} baked={baked} />}
         {/* side flaps */}
         <path d={L} fill={mix(p.light, p.pale, 0.4)} />
         <path d={L} fill="#ffffff" opacity="0.18" />
