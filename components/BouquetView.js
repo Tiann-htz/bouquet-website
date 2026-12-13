@@ -38,7 +38,9 @@ function ViewInner({ data }) {
     );
   }, []);
   const audioRef = useRef(null);
-  const letterRef = useRef(null);
+  const miniRef = useRef(null);
+  const [letterOpen, setLetterOpen] = useState(false);
+  const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const [bloomDone, setBloomDone] = useState(false); // the bloom has finished: drop its GPU layers (see .bloom-done in globals.css)
   const [musicOff, setMusicOff] = useState(false); // the visitor paused the music with the button
   const [tier, setTier] = useState(detectTier); // how heavy the animations may be on this device: "low" | "mid" | "high" (see lib/perf.js)
@@ -55,17 +57,19 @@ function ViewInner({ data }) {
     [],
   );
 
-  // On phones the letter appears below the bouquet: bring it into view when it shows up.
-  useEffect(() => {
-    if (!showLetter || !letterRef.current) return;
-    if (!window.matchMedia("(max-width: 767px)").matches) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const el = letterRef.current;
-    // A letter taller than the screen can't be centered without cutting off its top,
-    // so start at its top instead (the visitor scrolls down to the buttons).
-    const tall = el.getBoundingClientRect().height > window.innerHeight * 0.9;
-    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: tall ? "start" : "center" });
-  }, [showLetter]);
+  const originOf = () => {
+    const r = miniRef.current?.getBoundingClientRect();
+    if (!r) return { x: 0, y: window.innerHeight * 0.3 };
+    return { x: r.left + r.width / 2 - window.innerWidth / 2, y: r.top + r.height / 2 - window.innerHeight / 2 };
+  };
+  const openLetter = () => {
+    setOrigin(originOf());
+    setLetterOpen(true);
+  };
+  const closeLetter = useCallback(() => {
+    setOrigin(originOf());
+    setLetterOpen(false);
+  }, []);
 
   function toggleMusic() {
     const a = audioRef.current;
@@ -100,6 +104,7 @@ function ViewInner({ data }) {
       setOpened(true);
       timers.current.push(setTimeout(() => setBloomDone(true), bloomMs + 1050));
       timers.current.push(setTimeout(() => setShowLetter(true), bloomMs + 800));
+      timers.current.push(setTimeout(openLetter, bloomMs + 1000));
     };
 
     // on a slow phone the bouquet may still be building when the envelope animation ends: the reveal then waits for it
@@ -209,7 +214,7 @@ function ViewInner({ data }) {
         {/* Open view: the heavy bouquet + photos are built right after the tap (hidden), during the ~2s envelope animation,
             so they are painted BEFORE the reveal. Opening then only flips opacity and starts the CSS bloom. */}
         <div
-          className={`flex w-full flex-col items-center gap-8 md:flex-row md:justify-center md:gap-8 lg:gap-12 ${
+          className={`flex w-full flex-col items-center ${
             opened
               ? `bloom-play${bloomDone ? " bloom-done" : ""} opacity-100 transition-opacity duration-500`
               : "absolute left-0 top-0 -z-10 opacity-[0.01]" /* not 0: opacity 0 is not painted, so the first paint would hitch on reveal. -z-10 (behind the closed card) instead of pointer-events-none: pointer-events is inherited, so removing it on reveal re-styled all ~16,000 bouquet nodes (~0.7 s on a mid phone) */
@@ -219,7 +224,7 @@ function ViewInner({ data }) {
               {/* Stage: a square that scales with the screen height, so on desktop the whole gift fits without scrolling.
                   The bouquet sits in the middle and the polaroid photos are clustered around it (see POLAROID_SLOTS).
                   The photos are mounted from the start (invisible), so nothing jumps when they appear. */}
-              <div className="relative h-(--stage) w-(--stage) shrink-0 [--stage:min(92vw,26rem)] md:[--stage:min(86dvh,44vw,44rem)]">
+              <div className="relative h-(--stage) w-(--stage) shrink-0 [--stage:min(96vw,34rem,68dvh)] md:[--stage:min(86dvh,74vw,52rem)]">
                 <div
                   className={`absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 ${
                     data.photos?.length > 0 ? "pointer-events-none z-20 w-[64%]" : "w-[82%]" /* with photos: the bouquet is in front of the polaroids (z-10); clicks pass through its empty corners to them */
@@ -247,48 +252,35 @@ function ViewInner({ data }) {
                   )}
                 </div>
                 {giftMounted && data.photos?.length > 0 && <PolaroidPhotos photos={data.photos} show={showLetter} tier={tier} />}
-              </div>
-              <div ref={letterRef} className={`${showLetter ? "flex" : "hidden md:flex"} relative z-20 w-full scroll-mt-4 flex-col items-center md:w-[min(29rem,38vw)]`}>
                 {showLetter && (
-                  <>
-                    <motion.div
-                      initial={{ opacity: 0, y: 30 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.8 }}
-                      className="w-full"
-                    >
-                      <LetterPages>
-                      {data.to && <p className="font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance">Dear {data.to},</p>}
-                      {data.letter?.trim() && (
-                        <p className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-letter)] text-[clamp(1.25rem,7.6cqw,1.875rem)] leading-[1.55]">{data.letter}</p>
-                      )}
-                      {data.voice && (
-                        <div className="mt-5">
-                          <p className="mb-1 flex items-center gap-1.5 text-sm text-black/60">
-                            <Mic size={16} aria-hidden="true" /> A voice message for you
-                          </p>
-                          {/* the background music gets quieter while the voice message plays */}
-                          <audio
-                            controls
-                            preload="none"
-                            src={data.voice}
-                            className="w-full"
-                            onPlay={() => audioRef.current && (audioRef.current.volume = 0.15)}
-                            onPause={() => audioRef.current && (audioRef.current.volume = 0.6)}
-                            onEnded={() => audioRef.current && (audioRef.current.volume = 0.6)}
-                          />
-                        </div>
-                      )}
-                      {data.from && <p className="mt-5 text-right font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance">— {data.from}</p>}
-                      </LetterPages>
-                    </motion.div>
-                  </>
+                  <button
+                    ref={miniRef}
+                    type="button"
+                    onClick={openLetter}
+                    aria-label="Read the letter"
+                    tabIndex={letterOpen ? -1 : 0}
+                    className={`absolute bottom-[2%] left-1/2 z-30 w-[30%] -translate-x-1/2 cursor-pointer transition-[opacity,transform] duration-300 hover:scale-105 active:scale-95 ${
+                      letterOpen ? "pointer-events-none opacity-0" : "opacity-100"
+                    }`}
+                  >
+                    <AnimatedEnvelope color={envColor} variant={envDef.id} pattern={envDef.id !== "plain"} seed={1} id="view-env-mini" step={2} />
+                    <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/95 px-3 py-1 font-[family-name:var(--font-ui)] text-[0.7rem] font-medium text-rose-800 shadow-md ring-1 ring-rose-200/70">
+                      Read the letter
+                    </span>
+                  </button>
                 )}
               </div>
         </div>
       </main>
       <SiteCredit background={bgDef.id} color={bgColor} />
       </div>
+      {showLetter &&
+        createPortal(
+          <AnimatePresence custom={origin}>
+            {letterOpen && <LetterViewer key="letter" data={data} tier={tier} origin={origin} audioRef={audioRef} onClose={closeLetter} />}
+          </AnimatePresence>,
+          document.body,
+        )}
       {opened && audioRef.current && (
         <button
           onClick={toggleMusic}
@@ -300,6 +292,83 @@ function ViewInner({ data }) {
         </button>
       )}
     </>
+  );
+}
+
+const LETTER_POP = {
+  hidden: (o) => ({ opacity: 0, scale: 0.25, x: o.x, y: o.y }),
+  shown: { opacity: 1, scale: 1, x: 0, y: 0 },
+};
+
+function LetterViewer({ data, tier, origin, audioRef, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.body.classList.add("photo-open");
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+      document.body.classList.remove("photo-open");
+    };
+  }, [onClose]);
+
+  return (
+    <motion.div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Letter"
+      className={`fixed inset-0 z-[70] flex items-center justify-center p-4 ${tier === "high" ? "bg-black/40 backdrop-blur-md" : "bg-black/70"}`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.3 }}
+      onClick={onClose}
+    >
+      <motion.div
+        variants={LETTER_POP}
+        custom={origin}
+        initial="hidden"
+        animate="shown"
+        exit="hidden"
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        className="relative w-[min(92vw,30rem)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close letter"
+          className="absolute -right-2 -top-4 z-10 grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-white text-rose-900 shadow-lg transition-transform hover:scale-105"
+        >
+          <X size={20} aria-hidden="true" />
+        </button>
+        <LetterPages>
+          {data.to && <p className="font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance">Dear {data.to},</p>}
+          {data.letter?.trim() && (
+            <p className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-letter)] text-[clamp(1.25rem,7.6cqw,1.875rem)] leading-[1.55]">{data.letter}</p>
+          )}
+          {data.voice && (
+            <div className="mt-5">
+              <p className="mb-1 flex items-center gap-1.5 text-sm text-black/60">
+                <Mic size={16} aria-hidden="true" /> A voice message for you
+              </p>
+              <audio
+                controls
+                preload="none"
+                src={data.voice}
+                className="w-full"
+                onPlay={() => audioRef.current && (audioRef.current.volume = 0.15)}
+                onPause={() => audioRef.current && (audioRef.current.volume = 0.6)}
+                onEnded={() => audioRef.current && (audioRef.current.volume = 0.6)}
+              />
+            </div>
+          )}
+          {data.from && <p className="mt-5 text-right font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance">— {data.from}</p>}
+        </LetterPages>
+      </motion.div>
+    </motion.div>
   );
 }
 
