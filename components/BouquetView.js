@@ -22,6 +22,21 @@ function ViewInner({ data }) {
   const [showLetter, setShowLetter] = useState(false);
   const [step, setStep] = useState(0); // envelope: 0 = closed, 1 = flap open, 2 = letter slid out (CSS animates between steps)
   const timers = useRef([]);
+  const builtRef = useRef(false); // the bouquet is built step by step (see progressive in Bouquet.js); the reveal waits for it
+  const afterBuilt = useRef(null);
+  const onBuilt = useCallback(() => {
+    // two frames + a moment so the last step is painted BEFORE the reveal (otherwise that paint lands on the first frame of the bloom)
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        setTimeout(() => {
+          builtRef.current = true;
+          const f = afterBuilt.current;
+          afterBuilt.current = null;
+          f?.();
+        }, 80),
+      ),
+    );
+  }, []);
   const audioRef = useRef(null);
   const letterRef = useRef(null);
   const [bloomDone, setBloomDone] = useState(false); // the bloom has finished: drop its GPU layers (see .bloom-done in globals.css)
@@ -87,9 +102,12 @@ function ViewInner({ data }) {
       timers.current.push(setTimeout(() => setShowLetter(true), bloomMs + 800));
     };
 
+    // on a slow phone the bouquet may still be building when the envelope animation ends: the reveal then waits for it
+    const finishWhenBuilt = () => (builtRef.current ? finish() : (afterBuilt.current = finish));
+
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
-      finish();
+      finishWhenBuilt();
       return;
     }
 
@@ -98,7 +116,7 @@ function ViewInner({ data }) {
     const begin = () => {
       setStep(1);
       timers.current.push(setTimeout(() => setStep(2), 800));
-      timers.current.push(setTimeout(finish, 800 + 800 + 350));
+      timers.current.push(setTimeout(finishWhenBuilt, 800 + 800 + 350));
     };
     // The heavy bouquet is built right after the tap. Start the envelope animation only once that has been painted (two animation frames,
     // so it adapts to the speed of the phone). Building it in the middle of the animation was the lag.
@@ -194,7 +212,7 @@ function ViewInner({ data }) {
           className={`flex w-full flex-col items-center gap-8 md:flex-row md:justify-center md:gap-8 lg:gap-12 ${
             opened
               ? `bloom-play${bloomDone ? " bloom-done" : ""} opacity-100 transition-opacity duration-500`
-              : "pointer-events-none absolute left-0 top-0 opacity-[0.01]" /* not 0: opacity 0 is not painted, so the first paint would hitch on reveal */
+              : "absolute left-0 top-0 -z-10 opacity-[0.01]" /* not 0: opacity 0 is not painted, so the first paint would hitch on reveal. -z-10 (behind the closed card) instead of pointer-events-none: pointer-events is inherited, so removing it on reveal re-styled all ~16,000 bouquet nodes (~0.7 s on a mid phone) */
           }`}
           aria-hidden={!opened}
         >
@@ -220,6 +238,8 @@ function ViewInner({ data }) {
                     extra={data.extra}
                     hearts={data.hearts}
                     animate={!lite}
+                    progressive
+                    onBuilt={onBuilt}
                     play={false}
                     className={lite ? "block h-auto w-full" : "w-full"}
                   />

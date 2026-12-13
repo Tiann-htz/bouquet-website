@@ -1,5 +1,5 @@
 "use client";
-import { memo, useId } from "react";
+import { memo, useEffect, useId, useMemo, useState } from "react";
 
 import FullFlower from "@/components/flowers/FullFlower";
 import { BabysBreathSprig } from "@/components/flowers/BabysBreath";
@@ -69,6 +69,11 @@ const HEARTS = [
   { x: 184, y: 334, s: 0.28, c: "#fb7185", r: 8 },
 ];
 
+// Progressive build (the /view page): the bouquet is ~16,000 SVG nodes, and creating them in ONE go froze a mid phone for ~2 s right after the tap.
+// So it is built in LAST_STAGE small steps, one per frame (wrapper, small fillers, baby's breath, each lavender, stems, heads, front).
+// Every element is created once (useMemo), so a new step only adds the new part; React skips what is already there. The look is identical.
+const LAST_STAGE = 8;
+
 function Bouquet({
   flowers = [],
   wrapper = "kraft",
@@ -84,148 +89,200 @@ function Bouquet({
   showWrapper = true, // false = no wrapper paper (used by the picker thumbnails in /create)
   showBow = true, // false = no ribbon bow
   crop = null, // optional viewBox string to zoom into one part (picker thumbnails)
+  progressive = false, // true = build it step by step (see above); onBuilt() is called when the last step is on screen
+  onBuilt,
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
-  // fillers: true = all five (default), or an array of FILLER_TYPES ids, or false/[] = none
-  const fillerIds = fillers === true ? FILLER_TYPES.map((f) => f.id) : Array.isArray(fillers) ? fillers : [];
-  const has = (id) => fillerIds.includes(id);
-  const fk = showWrapper ? FILLER_FIT[wrapperStyle] : null;
-  const fillerFit = fk ? `translate(150 290) scale(${fk}) translate(-150 -290)` : undefined;
-  const items = flowers.slice(0, SLOTS.length).map((f, i) => ({
-    ...f,
-    i,
-    slot: showWrapper ? fitSlot(SLOTS[i], wrapperStyle) : SLOTS[i],
-    seed: i * 3 + 1,
-    variant: VARIANTS[i % VARIANTS.length],
-  }));
-  const headOrder = [...items].sort((a, b) => a.slot.y - b.slot.y);
-  const Animal = ANIMALS[extra];
-  const wide = !!Animal;
-  const W = wide ? 345 : 300;
-  const H = 400;
-  const viewBox = crop || `0 0 ${W} ${H}`;
+  const [stage, setStage] = useState(progressive ? 0 : LAST_STAGE);
+  useEffect(() => {
+    if (!progressive) return;
+    if (stage >= LAST_STAGE) {
+      onBuilt?.();
+      return;
+    }
+    let t;
+    // one frame between the steps, so taps and the envelope animation keep getting their turn
+    const raf = requestAnimationFrame(() => {
+      t = setTimeout(() => setStage((s) => s + 1), 0);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t);
+    };
+  }, [stage, progressive, onBuilt]);
+  const on = (k) => stage >= k;
 
-  const defs = (
-    <defs>
-      <WrapperDefs uid={uid} wrapper={wrapper} />
-    </defs>
-  );
+  const b = useMemo(() => {
+    // fillers: true = all five (default), or an array of FILLER_TYPES ids, or false/[] = none
+    const fillerIds = fillers === true ? FILLER_TYPES.map((f) => f.id) : Array.isArray(fillers) ? fillers : [];
+    const has = (id) => fillerIds.includes(id);
+    const fk = showWrapper ? FILLER_FIT[wrapperStyle] : null;
+    const fillerFit = fk ? `translate(150 290) scale(${fk}) translate(-150 -290)` : undefined;
+    const items = flowers.slice(0, SLOTS.length).map((f, i) => ({
+      ...f,
+      i,
+      slot: showWrapper ? fitSlot(SLOTS[i], wrapperStyle) : SLOTS[i],
+      seed: i * 3 + 1,
+      variant: VARIANTS[i % VARIANTS.length],
+    }));
+    const headOrder = [...items].sort((a, c) => a.slot.y - c.slot.y);
+    const Animal = ANIMALS[extra];
+    const W = Animal ? 345 : 300;
+    const H = 400;
 
-  // wrapper back + fillers + every stem with its leaves (everything that sits UNDER the flower heads)
-  const back = (
-    <>
-      {showWrapper && <WrapperBack wrapper={wrapper} style={wrapperStyle} />}
+    const defs = (
+      <defs>
+        <WrapperDefs uid={uid} wrapper={wrapper} />
+      </defs>
+    );
 
-      {fillerIds.length > 0 && (
-        <g transform={fillerFit}>
-          {has("babysbreath") && [
+    const wrapperBack = showWrapper ? <WrapperBack wrapper={wrapper} style={wrapperStyle} /> : null;
+
+    // fillers (sit behind the flowers), split in parts so they can be built one after the other
+    const fl = {
+      bb: has("babysbreath")
+        ? [
             { x: 146, r: -38, s: 0.52, seed: 1 },
             { x: 154, r: 36, s: 0.52, seed: 2 },
             { x: 150, r: -6, s: 0.46, seed: 3 },
-          ].map((b, i) => (
-            <g key={`bb${i}`} transform={`translate(${b.x} 262) rotate(${b.r}) scale(${b.s})`}>
-              <BabysBreathSprig seed={b.seed} />
+          ].map((s, i) => (
+            <g key={`bb${i}`} transform={`translate(${s.x} 262) rotate(${s.r}) scale(${s.s})`}>
+              <BabysBreathSprig seed={s.seed} />
             </g>
-          ))}
-          {has("eucalyptus") && [
+          ))
+        : null,
+      eu: has("eucalyptus")
+        ? [
             { x: 142, r: -20, s: 0.44, flip: true, seed: 1 },
             { x: 158, r: 22, s: 0.44, flip: false, seed: 2 },
           ].map((e, i) => (
             <g key={`eu${i}`} transform={`translate(${e.x} 268) rotate(${e.r}) scale(${e.s})`}>
               <Eucalyptus seed={e.seed} flip={e.flip} />
             </g>
-          ))}
-          {has("lavender") && [
+          ))
+        : null,
+      lv: has("lavender")
+        ? [
             { x: 142, r: -46, s: 0.5, flip: true, seed: 1 },
             { x: 158, r: 48, s: 0.5, flip: false, seed: 2 },
           ].map((l, i) => (
             <g key={`lv${i}`} transform={`translate(${l.x} 272) rotate(${l.r}) scale(${l.s})`}>
               <Lavender seed={l.seed} flip={l.flip} />
             </g>
-          ))}
-          {has("carnation") && [
+          ))
+        : [],
+      cn: has("carnation")
+        ? [
             { r: -27, s: 0.45, c: "#f7a0b6" },
             { r: 29, s: 0.43, c: "#ffd0da" },
           ].map((f, i) => (
             <g key={`cn${i}`} transform={`translate(150 300) rotate(${f.r}) scale(${f.s})`}>
               <Carnation color={f.c} />
             </g>
-          ))}
-          {has("pinklily") && [
+          ))
+        : null,
+      pl: has("pinklily")
+        ? [
             { x: 142, r: -40, s: 0.44, flip: true, seed: 1 },
             { x: 158, r: 42, s: 0.44, flip: false, seed: 2 },
           ].map((l, i) => (
             <g key={`pl${i}`} transform={`translate(${l.x} 246) rotate(${l.r}) scale(${l.s})`}>
               <PinkLily seed={l.seed} flip={l.flip} />
             </g>
-          ))}
-        </g>
-      )}
+          ))
+        : null,
+    };
 
-      {/* every stem + its leaves first, then every head on top */}
-      {items.map((it) => (
+    // every stem + its leaves (under the flower heads)
+    const stems = items.map((it) => (
+      <FullFlower
+        key={`s${it.i}`}
+        type={it.type}
+        color={it.color}
+        id={`${uid}s${it.i}`}
+        head={[it.slot.x, it.slot.y]}
+        gather={GATHER}
+        tilt={it.slot.tilt}
+        seed={it.seed}
+        variant={it.variant}
+        parts="stem"
+      />
+    ));
+
+    const headEls = {};
+    for (const it of items) {
+      headEls[it.i] = (
         <FullFlower
-          key={`s${it.i}`}
           type={it.type}
           color={it.color}
-          id={`${uid}s${it.i}`}
+          id={`${uid}h${it.i}`}
           head={[it.slot.x, it.slot.y]}
           gather={GATHER}
           tilt={it.slot.tilt}
           seed={it.seed}
           variant={it.variant}
-          parts="stem"
+          view={it.slot.view}
+          parts="head"
         />
-      ))}
-    </>
-  );
+      );
+    }
 
-  const head = (it) => (
-    <FullFlower
-      type={it.type}
-      color={it.color}
-      id={`${uid}h${it.i}`}
-      head={[it.slot.x, it.slot.y]}
-      gather={GATHER}
-      tilt={it.slot.tilt}
-      seed={it.seed}
-      variant={it.variant}
-      view={it.slot.view}
-      parts="head"
-    />
-  );
+    // wrapper front + bow + hearts + animal (everything that sits OVER the flower heads)
+    const front = (
+      <>
+        {showWrapper && <WrapperFront uid={uid} wrapper={wrapper} style={wrapperStyle} />}
+        {showBow && <Bow uid={uid} ribbon={ribbon} style={ribbonStyle} />}
 
-  // wrapper front + bow + hearts + animal (everything that sits OVER the flower heads)
-  const front = (
-    <>
-      {showWrapper && <WrapperFront uid={uid} wrapper={wrapper} style={wrapperStyle} />}
-      {showBow && <Bow uid={uid} ribbon={ribbon} style={ribbonStyle} />}
+        {hearts &&
+          HEARTS.map((h, i) => (
+            <g key={`hs${i}`} transform={`translate(${h.x} ${h.y}) rotate(${h.r})`}>
+              <HeartSticker color={h.c} size={h.s} />
+            </g>
+          ))}
 
-      {hearts &&
-        HEARTS.map((h, i) => (
-          <g key={`hs${i}`} transform={`translate(${h.x} ${h.y}) rotate(${h.r})`}>
-            <HeartSticker color={h.c} size={h.s} />
+        {Animal && (
+          <g transform="translate(278 368) scale(0.5)">
+            <Animal heart />
           </g>
-        ))}
+        )}
+      </>
+    );
 
-      {Animal && (
-        <g transform="translate(278 368) scale(0.5)">
-          <Animal heart />
+    return { W, H, defs, wrapperBack, hasFillers: fillerIds.length > 0, fillerFit, fl, stems, headOrder, headEls, front };
+  }, [flowers, wrapper, wrapperStyle, ribbon, ribbonStyle, extra, hearts, fillers, showWrapper, showBow, uid]);
+
+  const { W, H, defs, wrapperBack, hasFillers, fillerFit, fl, stems, headOrder, headEls, front } = b;
+  const viewBox = crop || `0 0 ${W} ${H}`;
+
+  // wrapper back + fillers + stems: all of it sits UNDER the flower heads
+  const back = (
+    <>
+      {on(1) && wrapperBack}
+      {hasFillers && (
+        <g transform={fillerFit}>
+          {on(2) && fl.bb}
+          {on(1) && fl.eu}
+          {on(3) && fl.lv[0]}
+          {on(4) && fl.lv[1]}
+          {on(1) && fl.cn}
+          {on(1) && fl.pl}
         </g>
       )}
+      {stems.map((el, i) => (on(i < 4 ? 5 : 6) ? el : null))}
     </>
   );
 
-  // Static bouquet (/create, /lab): one plain SVG.
+  // Static bouquet (/create, /lab, and the lightest tier): one plain SVG.
   if (!animate) {
     return (
       <svg viewBox={viewBox} className={className} role="img" aria-label="Bouquet">
         {defs}
         {back}
-        {headOrder.map((it) => (
-          <g key={`h${it.i}`}>{head(it)}</g>
-        ))}
-        {front}
+        {on(7) &&
+          headOrder.map((it) => (
+            <g key={`h${it.i}`}>{headEls[it.i]}</g>
+          ))}
+        {on(8) && front}
       </svg>
     );
   }
@@ -242,22 +299,23 @@ function Bouquet({
       </svg>
       {/* The bloom is plain CSS (see .bloom-head in globals.css): it runs on the compositor and starts only when `play` is true,
           so the whole bouquet can be mounted (and painted) BEFORE the animation starts. */}
-      {headOrder.map((it) => (
-        <div
-          key={`h${it.i}`}
-          className="bloom-head pointer-events-none absolute inset-0"
-          style={{
-            transformOrigin: `${(it.slot.x / W) * 100}% ${(it.slot.y / H) * 100}%`,
-            "--bloom-delay": `${(0.4 + it.i * 0.18).toFixed(2)}s`,
-          }}
-        >
-          <svg viewBox={viewBox} className={layer} aria-hidden="true">
-            {head(it)}
-          </svg>
-        </div>
-      ))}
+      {on(7) &&
+        headOrder.map((it) => (
+          <div
+            key={`h${it.i}`}
+            className="bloom-head pointer-events-none absolute inset-0"
+            style={{
+              transformOrigin: `${(it.slot.x / W) * 100}% ${(it.slot.y / H) * 100}%`,
+              "--bloom-delay": `${(0.4 + it.i * 0.18).toFixed(2)}s`,
+            }}
+          >
+            <svg viewBox={viewBox} className={layer} aria-hidden="true">
+              {headEls[it.i]}
+            </svg>
+          </div>
+        ))}
       <svg viewBox={viewBox} className={layer} aria-hidden="true">
-        {front}
+        {on(8) && front}
       </svg>
     </div>
   );
