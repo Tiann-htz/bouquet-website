@@ -224,10 +224,10 @@ function ViewInner({ data }) {
               {/* Stage: a square that scales with the screen height, so on desktop the whole gift fits without scrolling.
                   The bouquet sits in the middle and the polaroid photos are clustered around it (see POLAROID_SLOTS).
                   The photos are mounted from the start (invisible), so nothing jumps when they appear. */}
-              <div className="relative h-(--stage) w-(--stage) shrink-0 [--stage:min(96vw,34rem,68dvh)] md:[--stage:min(86dvh,74vw,52rem)]">
+              <div className="relative h-[calc(var(--sw)*1.45)] w-(--sw) shrink-0 [--sw:min(96vw,28rem,calc(74dvh/1.45))] md:h-(--stage) md:w-(--stage) md:[--stage:min(86dvh,74vw,52rem)]">
                 <div
-                  className={`absolute left-1/2 top-[52%] -translate-x-1/2 -translate-y-1/2 ${
-                    data.photos?.length > 0 ? "pointer-events-none z-20 w-[64%]" : "w-[82%]" /* with photos: the bouquet is in front of the polaroids (z-10); clicks pass through its empty corners to them */
+                  className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 md:top-[52%] ${
+                    data.photos?.length > 0 ? "pointer-events-none z-20 w-[72%] md:w-[64%]" : "w-[86%] md:w-[82%]" /* with photos: the bouquet is in front of the polaroids (z-10); clicks pass through its empty corners to them */
                   }`}
                 >
                   <div aria-hidden="true" className="pointer-events-none absolute inset-x-[14%] bottom-0 h-[7%] bg-[radial-gradient(closest-side,rgba(60,15,35,0.3),transparent)]" />
@@ -259,7 +259,7 @@ function ViewInner({ data }) {
                     onClick={openLetter}
                     aria-label="Read the letter"
                     tabIndex={letterOpen ? -1 : 0}
-                    className={`absolute bottom-[3%] left-[61%] z-30 w-[19%] rotate-6 cursor-pointer drop-shadow-md transition-[opacity,scale,translate,rotate] duration-300 ease-out hover:-translate-y-1 hover:rotate-2 hover:scale-110 active:scale-95 ${
+                    className={`absolute bottom-[21%] left-[62%] z-30 w-[20%] rotate-6 md:bottom-[3%] md:left-[61%] md:w-[19%] cursor-pointer drop-shadow-md transition-[opacity,scale,translate,rotate] duration-300 ease-out hover:-translate-y-1 hover:rotate-2 hover:scale-110 active:scale-95 ${
                       letterOpen ? "pointer-events-none opacity-0" : "opacity-100"
                     }`}
                   >
@@ -392,6 +392,28 @@ const POLAROID_SLOTS = {
   ],
 };
 
+// Phone layout: the stage is taller than wide (1.45), the bouquet fills the middle, the photos use the bands above and below.
+// y is in % of the stage HEIGHT here; the bottom right is left to the mini envelope when there are fewer than 4 photos.
+const PHONE_ASPECT = 1.45;
+const PHONE_SLOTS = {
+  1: [{ x: 24, y: 87, r: -5, w: 36 }],
+  2: [
+    { x: 24, y: 12, r: -6, w: 31 },
+    { x: 24, y: 88, r: 4, w: 31 },
+  ],
+  3: [
+    { x: 24, y: 12, r: -6, w: 30 },
+    { x: 76, y: 12, r: 5, w: 30 },
+    { x: 24, y: 88, r: 3, w: 30 },
+  ],
+  4: [
+    { x: 24, y: 12, r: -6, w: 28 },
+    { x: 76, y: 12, r: 5, w: 28 },
+    { x: 24, y: 88, r: 4, w: 28 },
+    { x: 80, y: 90, r: -5, w: 24 },
+  ],
+};
+
 // The white frame around a photo: 6% padding on the sides and top, 20% at the bottom (all % of the frame's width).
 // So the photo is 88% of the frame's width, and the frame's height is width * (0.88 / ratio + 0.26).
 const PHOTO_SHARE = 0.88;
@@ -400,7 +422,16 @@ const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
 function PolaroidPhotos({ photos, show, tier }) {
   const list = photos.slice(0, 4);
-  const slots = POLAROID_SLOTS[list.length];
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const on = () => setPhone(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const slots = (phone ? PHONE_SLOTS : POLAROID_SLOTS)[list.length];
+  const aspect = phone ? PHONE_ASPECT : 1;
   const [ratios, setRatios] = useState({}); // photo url -> width / height of the real photo
   const [openIndex, setOpenIndex] = useState(null); // which photo is enlarged
   const [mounted, setMounted] = useState(false);
@@ -416,6 +447,7 @@ function PolaroidPhotos({ photos, show, tier }) {
           src={src}
           index={i}
           slot={slots[i]}
+          aspect={aspect}
           tier={tier}
           show={show}
           ratio={ratios[src]}
@@ -440,7 +472,7 @@ function PolaroidPhotos({ photos, show, tier }) {
 // The frame takes the shape of the real photo (long, wide or square), so nothing is cut off. Every shape gets about
 // the same area, so a long photo is not huge and a wide one is not tiny. Tapping it opens the big view (PhotoViewer).
 // The outer div only positions it (centered on the slot); the figure inside is what animates.
-function Polaroid({ src, index, slot, tier, show, ratio, onRatio, onOpen }) {
+function Polaroid({ src, index, slot, aspect, tier, show, ratio, onRatio, onOpen }) {
   const lite = tier === "low"; // lightest tier: the photo only fades in (no scale / lift), a smaller shadow, no hover grow
   const [loaded, setLoaded] = useState(false);
   const imgRef = useRef(null);
@@ -465,7 +497,8 @@ function Polaroid({ src, index, slot, tier, show, ratio, onRatio, onOpen }) {
   const w = slot.w * clamp(Math.sqrt(r), 0.82, 1.18);
   const h = w * (PHOTO_SHARE / r + FRAME_EXTRA);
   const x = clamp(slot.x, w / 2 + 1, 99 - w / 2);
-  const y = clamp(slot.y, h / 2 + 1, 99 - h / 2);
+  const hp = h / aspect; // the frame's height in % of the stage height
+  const y = clamp(slot.y, hp / 2 + 1, 99 - hp / 2);
   const ready = loaded && show;
 
   return (
