@@ -361,3 +361,38 @@ body.photo-open .bg-heart {
     animation: none;
   }
 }
+
+/* Music button (BouquetView.js > MusicToggle): four bars that bounce while the music plays. transform only, so it runs on the compositor. */
+.eq-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: eq-bounce var(--t, 1s) ease-in-out var(--d, 0s) infinite;
+}
+@keyframes eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+/* music off: the bars rest low and still */
+.music-off .eq-bar {
+  animation: none;
+  transform: scaleY(0.3);
+  transition: transform 0.25s ease-out;
+}
+/* while the letter or a big photo is open the page is busy: pause the bars */
+body.photo-open .eq-bar {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar {
+    animation: none;
+    transform: scaleY(0.7);
+  }
+  .music-off .eq-bar {
+    transform: scaleY(0.3);
+  }
+}

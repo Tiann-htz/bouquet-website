@@ -6,7 +6,7 @@ import Bouquet from "@/components/Bouquet";
 import AnimatedEnvelope from "@/components/AnimatedEnvelope";
 import { Background, BACKGROUNDS } from "@/components/Backgrounds";
 import LetterPages from "@/components/LetterPages";
-import { Gift, Mic, Volume2, VolumeX, X } from "lucide-react";
+import { Gift, Mic, X } from "lucide-react";
 import Button3D from "@/components/Button3D";
 import SiteCredit from "@/components/SiteCredit";
 import GiftLoader from "@/components/GiftLoader";
@@ -285,21 +285,41 @@ function ViewInner({ data }) {
           </AnimatePresence>,
           document.body,
         )}
-      {opened && audioRef.current && (
-        <Button3D
-          variant="white"
-          icon
-          onClick={toggleMusic}
-          aria-label="Music"
-          aria-pressed={!musicOff}
-          title={musicOff ? "Turn music on" : "Turn music off"}
-          style={musicOff ? { "--ink": "#b59aa8" } : undefined}
-          className="!fixed bottom-[max(1.1rem,env(safe-area-inset-bottom))] right-4 z-20"
-        >
-          {musicOff ? <VolumeX strokeWidth={2.2} aria-hidden="true" /> : <Volume2 strokeWidth={2.2} aria-hidden="true" />}
-        </Button3D>
-      )}
+      {opened && audioRef.current && <MusicToggle on={!musicOff} onClick={toggleMusic} />}
     </>
+  );
+}
+
+// Music on/off. A small frosted disc with four sound bars: they dance while the music plays, and rest low under a slash when it is off.
+// Compositor-only animation (transform), no blur, so it stays light on slow phones. The bars are styled in globals.css (.eq-bar).
+const EQ_BARS = [
+  { x: 3.2, d: "0s", t: "0.9s" },
+  { x: 8.4, d: "-0.45s", t: "1.1s" },
+  { x: 13.6, d: "-0.2s", t: "0.8s" },
+  { x: 18.8, d: "-0.7s", t: "1.2s" },
+];
+function MusicToggle({ on, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={on ? "Turn music off" : "Turn music on"}
+      aria-pressed={on}
+      title={on ? "Turn music off" : "Turn music on"}
+      className={`music-toggle fixed bottom-[max(1.1rem,env(safe-area-inset-bottom))] right-4 z-20 grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/85 shadow-[0_8px_20px_-8px_rgba(90,20,50,0.45),0_1px_2px_rgba(90,20,50,0.12)] ring-1 ring-rose-900/10 transition-[transform,background-color,color] duration-200 hover:bg-white active:scale-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-500 ${
+        on ? "text-rose-700" : "music-off text-rose-900/40"
+      }`}
+    >
+      <svg viewBox="0 0 24 24" className="h-[1.35rem] w-[1.35rem]" aria-hidden="true">
+        {EQ_BARS.map((b) => (
+          <rect key={b.x} className="eq-bar" x={b.x} y="5" width="2.6" height="14" rx="1.3" fill="currentColor" style={{ "--d": b.d, "--t": b.t }} />
+        ))}
+        <g className="transition-opacity duration-200" style={{ opacity: on ? 0 : 1 }}>
+          <line x1="4" y1="20.5" x2="20" y2="3.5" stroke="#fff" strokeWidth="4.6" strokeLinecap="round" />
+          <line x1="4" y1="20.5" x2="20" y2="3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </g>
+      </svg>
+    </button>
   );
 }
 
