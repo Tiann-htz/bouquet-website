@@ -1,13 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
 import { AnimatePresence, motion, MotionConfig, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import Bouquet from "@/components/Bouquet";
 import AnimatedEnvelope from "@/components/AnimatedEnvelope";
 import { Background, BACKGROUNDS } from "@/components/Backgrounds";
 import LetterPages from "@/components/LetterPages";
-import { Gift, Mic, X } from "lucide-react";
+import { Gift, Mic, Volume2, VolumeX, X } from "lucide-react";
 import Button3D from "@/components/Button3D";
 import SiteCredit from "@/components/SiteCredit";
 import GiftLoader from "@/components/GiftLoader";
@@ -142,14 +141,7 @@ function ViewInner({ data }) {
   }
 
   if (data === undefined) return null;
-  if (!data) {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="text-lg">Bouquet not found. The link is wrong or incomplete.</p>
-        <Link href="/create" className="btn btn-primary">Create a Bouquet</Link>
-      </main>
-    );
-  }
+  if (!data) return <GiftNotFound />;
 
 
   const bgDef = BACKGROUNDS.find((b) => b.id === data.background) || BACKGROUNDS[0];
@@ -294,16 +286,56 @@ function ViewInner({ data }) {
           document.body,
         )}
       {opened && audioRef.current && (
-        <button
+        <Button3D
+          variant="white"
+          icon
           onClick={toggleMusic}
-          aria-label={musicOff ? "Play music" : "Pause music"}
-          aria-pressed={musicOff}
-          className="btn btn-ghost fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-20 !px-4 !py-2 bg-white/90"
+          aria-label="Music"
+          aria-pressed={!musicOff}
+          title={musicOff ? "Turn music on" : "Turn music off"}
+          style={musicOff ? { "--ink": "#b59aa8" } : undefined}
+          className="!fixed bottom-[max(1.1rem,env(safe-area-inset-bottom))] right-4 z-20"
         >
-          {musicOff ? "🔇 Music off" : "🎵 Music on"}
-        </button>
+          {musicOff ? <VolumeX strokeWidth={2.2} aria-hidden="true" /> : <Volume2 strokeWidth={2.2} aria-hidden="true" />}
+        </Button3D>
       )}
     </>
+  );
+}
+
+// Shown when the link opens nothing: the id is wrong or cut off, or the connection dropped. Same look as the loader, so it feels like the same place.
+function GiftNotFound() {
+  return (
+    <main
+      className="flex min-h-dvh items-center justify-center px-5 py-10"
+      style={{ background: "radial-gradient(circle at top, #ffe4ec 0%, #fff7f5 55%)" }}
+    >
+      <div className="flex w-[min(22rem,100%)] flex-col items-center rounded-[2rem] bg-gradient-to-b from-[#fffbf8] via-[#fff3f5] to-[#ffe6ee] px-6 pb-7 pt-8 text-center shadow-[0_24px_56px_-18px_rgba(190,24,88,0.35),0_4px_14px_rgba(190,24,88,0.1)] ring-1 ring-white/80">
+        {/* a single bud on a bent stem: the one thing on this screen that is not text */}
+        <svg viewBox="0 0 120 130" className="h-28 w-auto" aria-hidden="true">
+          <ellipse cx="62" cy="122" rx="30" ry="4.5" fill="#be185d" opacity="0.12" />
+          <path d="M62 120 C 62 92, 60 74, 74 52" fill="none" stroke="#6f9a62" strokeWidth="4.5" strokeLinecap="round" />
+          <path d="M61 100 C 44 98, 34 88, 32 76 C 48 77, 58 86, 61 100 Z" fill="#8fb881" />
+          <path d="M63 88 C 78 88, 88 80, 91 68 C 76 68, 66 76, 63 88 Z" fill="#7aa86c" />
+          <g transform="rotate(24 75 46)">
+            <path d="M75 62 C 62 58, 58 40, 66 26 C 70 32, 75 33, 75 33 C 75 33, 80 32, 84 26 C 92 40, 88 58, 75 62 Z" fill="#f48fb1" />
+            <path d="M75 62 C 70 52, 70 40, 75 30 C 80 40, 80 52, 75 62 Z" fill="#f06292" />
+          </g>
+        </svg>
+        <h1 className="mt-3 font-script text-[clamp(1.75rem,8vw,2.1rem)] leading-[1.25] text-rose-700">This gift can’t be opened</h1>
+        <p className="mt-3 max-w-[18rem] text-[0.95rem] leading-relaxed text-rose-950/70">
+          The link may be cut off or mistyped, or your connection dropped. Check the link with the person who sent it, or try again.
+        </p>
+        <div className="mt-6 flex w-full flex-col items-center gap-3.5">
+          <Button3D onClick={() => location.reload()} className="w-full max-w-[15rem]">
+            Try again
+          </Button3D>
+          <Button3D href="/create" variant="white" size="sm" className="w-full max-w-[15rem]">
+            Make your own bouquet
+          </Button3D>
+        </div>
+      </div>
+    </main>
   );
 }
 
