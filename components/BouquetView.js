@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, MotionConfig, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import Bouquet from "@/components/Bouquet";
@@ -11,7 +11,7 @@ import Button3D from "@/components/Button3D";
 import SiteCredit from "@/components/SiteCredit";
 import GiftLoader from "@/components/GiftLoader";
 import { MUSIC, ENVELOPES } from "@/lib/data";
-import { detectTier, lowerTier, measureTier } from "@/lib/perf";
+import { detectTier, limitFillers, lowerTier, measureTier } from "@/lib/perf";
 import { diagDone, diagStage } from "@/lib/viewDiag";
 
 // Shows one bouquet. `data` is undefined while it loads, null when it was not found, or the bouquet.
@@ -47,6 +47,8 @@ function ViewInner({ data }) {
   const [tier, setTier] = useState(detectTier); // how heavy the animations may be on this device: "low" | "mid" | "high" (see lib/perf.js)
   const lite = tier === "low"; // lightest version: still background, the bouquet is one single layer, simple photos
   const hasData = data !== undefined && data !== null;
+  // a slower tier gets fewer / cheaper filler flowers (they are ~85% of the bouquet's SVG nodes, see limitFillers in lib/perf.js). Memoized: Bouquet rebuilds when this array changes.
+  const shownFillers = useMemo(() => limitFillers(data?.fillers ?? true, tier), [data, tier]);
   // A short CPU speed test once the page has shown: a slow phone is moved to a lighter tier (it only ever goes down).
   useEffect(() => (hasData ? measureTier((measured) => setTier((cur) => lowerTier(cur, measured))) : undefined), [hasData]);
   // the gift (or the "not found" page) is mounted: after two painted frames tell the diagnostics that it showed
@@ -242,7 +244,7 @@ function ViewInner({ data }) {
                   <div className={lite ? "lite-pop" : undefined} /* lightest tier: the whole bouquet is one layer that fades in (see .lite-pop in globals.css) */>
                   <Bouquet
                     flowers={data.flowers}
-                    fillers={data.fillers ?? true}
+                    fillers={shownFillers}
                     wrapper={data.wrapper}
                     wrapperStyle={data.wrapperStyle}
                     ribbon={data.ribbon}
