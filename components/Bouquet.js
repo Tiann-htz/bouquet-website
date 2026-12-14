@@ -2,11 +2,7 @@
 import { memo, useEffect, useId, useMemo, useState } from "react";
 
 import FullFlower from "@/components/flowers/FullFlower";
-import { BabysBreathSprig } from "@/components/flowers/BabysBreath";
-import Carnation from "@/components/flowers/Carnation";
-import Eucalyptus from "@/components/flowers/Eucalyptus";
-import Lavender from "@/components/flowers/Lavender";
-import PinkLily from "@/components/flowers/PinkLily";
+import { FILLER_IMAGES } from "@/lib/fillerImages";
 import Teddy from "@/components/Teddy";
 import Cat from "@/components/Cat";
 import Bear from "@/components/Bear";
@@ -70,7 +66,7 @@ const HEARTS = [
 ];
 
 // Progressive build (the /view page): the bouquet is ~16,000 SVG nodes, and creating them in ONE go froze a mid phone for ~2 s right after the tap.
-// So it is built in LAST_STAGE small steps, one per frame (wrapper, small fillers, baby's breath, each lavender, stems, heads, front).
+// So it is built in LAST_STAGE small steps, one per frame (wrapper, filler images, stems, heads, front).
 // Every element is created once (useMemo), so a new step only adds the new part; React skips what is already there. The look is identical.
 const LAST_STAGE = 8;
 
@@ -138,60 +134,21 @@ function Bouquet({
 
     const wrapperBack = showWrapper ? <WrapperBack wrapper={wrapper} style={wrapperStyle} /> : null;
 
-    // fillers (sit behind the flowers), split in parts so they can be built one after the other
-    const fl = {
-      bb: has("babysbreath")
-        ? [
-            { x: 146, r: -38, s: 0.52, seed: 1 },
-            { x: 154, r: 36, s: 0.52, seed: 2 },
-            { x: 150, r: -6, s: 0.46, seed: 3 },
-          ].map((s, i) => (
-            <g key={`bb${i}`} transform={`translate(${s.x} 262) rotate(${s.r}) scale(${s.s})`}>
-              <BabysBreathSprig seed={s.seed} />
-            </g>
-          ))
-        : null,
-      eu: has("eucalyptus")
-        ? [
-            { x: 142, r: -20, s: 0.44, flip: true, seed: 1 },
-            { x: 158, r: 22, s: 0.44, flip: false, seed: 2 },
-          ].map((e, i) => (
-            <g key={`eu${i}`} transform={`translate(${e.x} 268) rotate(${e.r}) scale(${e.s})`}>
-              <Eucalyptus seed={e.seed} flip={e.flip} />
-            </g>
-          ))
-        : null,
-      lv: has("lavender")
-        ? [
-            { x: 142, r: -46, s: 0.5, flip: true, seed: 1 },
-            { x: 158, r: 48, s: 0.5, flip: false, seed: 2 },
-          ].map((l, i) => (
-            <g key={`lv${i}`} transform={`translate(${l.x} 272) rotate(${l.r}) scale(${l.s})`}>
-              <Lavender seed={l.seed} flip={l.flip} />
-            </g>
-          ))
-        : [],
-      cn: has("carnation")
-        ? [
-            { r: -27, s: 0.45, c: "#f7a0b6" },
-            { r: 29, s: 0.43, c: "#ffd0da" },
-          ].map((f, i) => (
-            <g key={`cn${i}`} transform={`translate(150 300) rotate(${f.r}) scale(${f.s})`}>
-              <Carnation color={f.c} />
-            </g>
-          ))
-        : null,
-      pl: has("pinklily")
-        ? [
-            { x: 142, r: -40, s: 0.44, flip: true, seed: 1 },
-            { x: 158, r: 42, s: 0.44, flip: false, seed: 2 },
-          ].map((l, i) => (
-            <g key={`pl${i}`} transform={`translate(${l.x} 246) rotate(${l.r}) scale(${l.s})`}>
-              <PinkLily seed={l.seed} flip={l.flip} />
-            </g>
-          ))
-        : null,
-    };
+    // fillers (sit behind the flowers): each type is ONE transparent PNG made from the old SVG by scripts/export-fillers.mjs
+    // (positions are in lib/fillerImages.js). They are ~85% of the old SVG nodes, so this is what keeps phones from lagging.
+    const img = (id) =>
+      has(id) ? (
+        <image
+          key={id}
+          href={FILLER_IMAGES[id].src}
+          x={FILLER_IMAGES[id].x}
+          y={FILLER_IMAGES[id].y}
+          width={FILLER_IMAGES[id].w}
+          height={FILLER_IMAGES[id].h}
+          decoding="async"
+        />
+      ) : null;
+    const fl = { bb: img("babysbreath"), eu: img("eucalyptus"), lv: img("lavender"), cn: img("carnation"), pl: img("pinklily") };
 
     // every stem + its leaves (under the flower heads)
     const stems = items.map((it) => (
@@ -262,8 +219,7 @@ function Bouquet({
         <g transform={fillerFit}>
           {on(2) && fl.bb}
           {on(1) && fl.eu}
-          {on(3) && fl.lv[0]}
-          {on(4) && fl.lv[1]}
+          {on(3) && fl.lv}
           {on(1) && fl.cn}
           {on(1) && fl.pl}
         </g>
