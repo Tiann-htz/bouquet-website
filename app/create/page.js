@@ -365,7 +365,8 @@ export default function CreatePage() {
 
   async function shareLink() {
     try {
-      await navigator.share({ title: "Bouquet of Love", text: data.to ? `A bouquet for ${data.to}` : "A bouquet for you", url: link });
+      // link only: the preview card (For you, {name} + QR) already says who it is for, so no extra "A bouquet for..." text in the message
+      await navigator.share({ url: link });
     } catch {}
   }
 
