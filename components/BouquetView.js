@@ -13,6 +13,7 @@ import SiteCredit from "@/components/SiteCredit";
 import GiftLoader from "@/components/GiftLoader";
 import { MUSIC, ENVELOPES } from "@/lib/data";
 import { detectTier, lowerTier, measureTier } from "@/lib/perf";
+import { diagDone, diagStage } from "@/lib/viewDiag";
 
 // Shows one bouquet. `data` is undefined while it loads, null when it was not found, or the bouquet.
 function ViewInner({ data }) {
@@ -49,6 +50,16 @@ function ViewInner({ data }) {
   const hasData = data !== undefined && data !== null;
   // A short CPU speed test once the page has shown: a slow phone is moved to a lighter tier (it only ever goes down).
   useEffect(() => (hasData ? measureTier((measured) => setTier((cur) => lowerTier(cur, measured))) : undefined), [hasData]);
+  // the gift (or the "not found" page) is mounted: after two painted frames tell the diagnostics that it showed
+  useEffect(() => {
+    diagStage("gift-mounted");
+    let b = 0;
+    const a = requestAnimationFrame(() => (b = requestAnimationFrame(diagDone)));
+    return () => {
+      cancelAnimationFrame(a);
+      cancelAnimationFrame(b);
+    };
+  }, []);
 
   useEffect(
     () => () => {

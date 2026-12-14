@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { SITE_NAME } from "@/lib/site";
+import { diagStage } from "@/lib/viewDiag";
 
 // Loader shown first when someone opens a gift link: the logo on a white circle and the site name, nothing else.
 // It lives in its own file on purpose: the gift (background, envelope card, bouquet) is NOT built while the loader shows.
@@ -86,6 +87,7 @@ export default function GiftLoader({ ready, onMount, preload = [] }) {
 
   useEffect(() => {
     if (phase !== "loading" || !ready || !minDone || !logoReady || !extraReady) return;
+    diagStage("loader-done-building-gift");
     setPhase("mounting");
     onMount();
   }, [phase, ready, minDone, logoReady, extraReady, onMount]);
