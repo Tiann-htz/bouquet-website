@@ -9,44 +9,15 @@ import Bear from "@/components/Bear";
 import Otter from "@/components/Otter";
 import { HeartSticker } from "@/components/Hearts";
 import { WrapperDefs, WrapperBack, WrapperFront, Bow } from "@/components/Wrapper";
+import { SLOTS, fitSlot, fitKey, VARIANTS, GATHER } from "@/lib/bouquetSlots";
+import { ROSE_STEMS } from "@/lib/roseStemImages";
 
 // The real bouquet (Phase 7): every flower = head + its own natural stem + its own leaves (FullFlower),
 // all stems end at one gather point under the bow, inside the chosen wrapper, with fillers behind,
 // optional heart stickers and an animal beside it. Canvas 300x400 (345 wide when an animal sits beside it).
-// Flower slots follow the arrangement approved in /lab "Bouquet preview" (first flower = center top).
-// x, y = head center. tilt = lean in degrees. view = facing.
-const SLOTS = [
-  { x: 150, y: 114, tilt: 0, view: "front" },
-  { x: 98, y: 152, tilt: -16, view: "left" },
-  { x: 202, y: 146, tilt: 16, view: "right" },
-  { x: 150, y: 200, tilt: 0, view: "front" },
-  { x: 58, y: 196, tilt: -34, view: "left" },
-  { x: 242, y: 190, tilt: 34, view: "right" },
-  { x: 200, y: 226, tilt: 10, view: "front" },
-];
+// Slot numbers (SLOTS, fitSlot, VARIANTS, GATHER) live in lib/bouquetSlots.js so the stem-image export uses the very same ones.
 export const MAX_SLOTS = SLOTS.length;
-
-// Boat and pleated wrappers have a lower rim: flowers move down, fillers shrink toward the gather point.
-const SLOT_FIT = {
-  boat: { dyTop: 38, dyBottom: 22, sx: 0.95 },
-  pleated: { dyTop: 42, dyBottom: 24, sx: 0.78 },
-};
 const FILLER_FIT = { boat: 0.74, pleated: 0.68 };
-const SLOT_TOP = 114;
-const SLOT_SPAN = 112;
-function fitSlot(slot, style) {
-  const f = SLOT_FIT[style];
-  if (!f) return slot;
-  const t = (slot.y - SLOT_TOP) / SLOT_SPAN;
-  return {
-    ...slot,
-    x: 150 + (slot.x - 150) * f.sx,
-    y: slot.y + f.dyTop + (f.dyBottom - f.dyTop) * t,
-  };
-}
-
-const VARIANTS = ["gentle", "s", "right", "left"];
-const GATHER = [150, 305];
 
 const ANIMALS = { teddy: Teddy, cat: Cat, bear: Bear, otter: Otter };
 export const EXTRAS = ["none", "teddy", "cat", "bear", "otter"];
@@ -150,21 +121,29 @@ function Bouquet({
       ) : null;
     const fl = { bb: img("babysbreath"), eu: img("eucalyptus"), lv: img("lavender"), cn: img("carnation"), pl: img("pinklily") };
 
-    // every stem + its leaves (under the flower heads)
-    const stems = items.map((it) => (
-      <FullFlower
-        key={`s${it.i}`}
-        type={it.type}
-        color={it.color}
-        id={`${uid}s${it.i}`}
-        head={[it.slot.x, it.slot.y]}
-        gather={GATHER}
-        tilt={it.slot.tilt}
-        seed={it.seed}
-        variant={it.variant}
-        parts="stem"
-      />
-    ));
+    // every stem + its leaves (under the flower heads).
+    // A ROSE stem is ~674 SVG nodes (its leaves are the heaviest part), so it is one transparent image made from that same SVG by
+    // scripts/export-stems.mjs (lib/roseStemImages.js, one per slot and wrapper fit). The stem colour is fixed, so the flower colour does not matter.
+    // Any stem without an image (other flower types, or a key missing from the list) is still drawn as the live SVG, so nothing goes missing.
+    const fit = fitKey(wrapperStyle, showWrapper);
+    const stems = items.map((it) => {
+      const si = it.type === "rose" ? ROSE_STEMS[`${fit}-${it.i}`] : null;
+      if (si) return <image key={`s${it.i}`} href={si.src} x={si.x} y={si.y} width={si.w} height={si.h} decoding="async" />;
+      return (
+        <FullFlower
+          key={`s${it.i}`}
+          type={it.type}
+          color={it.color}
+          id={`${uid}s${it.i}`}
+          head={[it.slot.x, it.slot.y]}
+          gather={GATHER}
+          tilt={it.slot.tilt}
+          seed={it.seed}
+          variant={it.variant}
+          parts="stem"
+        />
+      );
+    });
 
     const headEls = {};
     for (const it of items) {
