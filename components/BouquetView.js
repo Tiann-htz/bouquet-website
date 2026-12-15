@@ -462,13 +462,17 @@ const POLAROID_SLOTS = {
 };
 
 // Phone layout: the stage is taller than wide (1.45), the bouquet fills the middle, the photos use the bands above and below.
-// y is in % of the stage HEIGHT here; the bottom right is left to the mini envelope when there are fewer than 4 photos.
+// y is in % of the stage HEIGHT here; the bottom right belongs to the mini envelope (it sits at x 62-82%, y 69-79%).
+// 2 photos sit on a diagonal (top right + bottom left) instead of stacking in one column, and the 3 and 4 layouts grow
+// from the same corners. The staggered y values (top row 12 / 18, bottom row 88 / 90) keep it from looking like a rigid grid.
 const PHONE_ASPECT = 1.45;
 const PHONE_SLOTS = {
-  1: [{ x: 24, y: 87, r: -5, w: 32 }],
+  // one photo: bigger, bottom left; the mini envelope balances it on the bottom right
+  1: [{ x: 25, y: 86, r: -5, w: 34 }],
+  // two photos: diagonal, with the envelope closing the bottom row
   2: [
-    { x: 24, y: 12, r: -6, w: 28 },
-    { x: 24, y: 88, r: 4, w: 28 },
+    { x: 75, y: 14, r: 5, w: 29 },
+    { x: 25, y: 87, r: -4, w: 29 },
   ],
   3: [
     { x: 24, y: 12, r: -6, w: 27 },
@@ -476,10 +480,10 @@ const PHONE_SLOTS = {
     { x: 24, y: 88, r: 3, w: 27 },
   ],
   4: [
-    { x: 24, y: 12, r: -6, w: 25 },
-    { x: 77, y: 18, r: 5, w: 25 },
-    { x: 24, y: 88, r: 4, w: 25 },
-    { x: 80, y: 90, r: -5, w: 22 },
+    { x: 23, y: 12, r: -6, w: 25 },
+    { x: 77, y: 17, r: 5, w: 25 },
+    { x: 23, y: 88, r: 4, w: 25 },
+    { x: 81, y: 90, r: -5, w: 23 },
   ],
 };
 
