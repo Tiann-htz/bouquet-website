@@ -204,6 +204,11 @@ export function EnvelopePattern({ p, seed = 1, variant = "lavender", baked = fal
   }
   if (variant === "floral") return <FloralPattern />;
   if (variant === "valentine") return <ValentinePattern />;
+  // The lavender pattern is ~8,400 SVG nodes (4 Lavender sprigs), also fixed (color #b9a2e0, seed 1). On the gift page (`baked`) it is ONE image:
+  // public/envelopes/lavender-pattern.webp (900x600). Re-make it the same way as the rose one, with <EnvelopePattern p={palette("#b9a2e0")} seed={1} variant="lavender" />.
+  if (baked && seed === 1) {
+    return <image href="/envelopes/lavender-pattern.webp" x={-HW} y={-HH} width={HW * 2} height={HH * 2} preserveAspectRatio="none" decoding="async" />;
+  }
   const j = (m, a) => (rnd(seed * 3.7 + m) - 0.5) * a;
   return (
     <g>
