@@ -416,7 +416,7 @@ function LetterViewer({ data, tier, origin, audioRef, onClose }) {
             <p className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-letter)] text-[clamp(1.25rem,7.6cqw,1.875rem)] leading-[1.55]"><LetterWrite>{data.letter}</LetterWrite></p>
           )}
           {data.voice && (
-            <div className="mt-5">
+            <div className="mt-5" data-lw-block>
               <p className="mb-1 flex items-center gap-1.5 text-sm text-black/60">
                 <Mic size={16} aria-hidden="true" /> A voice message for you
               </p>

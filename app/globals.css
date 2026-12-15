@@ -396,14 +396,66 @@ body.photo-open .eq-bar {
     transform: scaleY(0.3);
   }
 }
-/* Phone letter: no flip. The page fades in and its words are "written" one after the other (see LetterPages.js).
-   Each word is hidden until its page is the one being written, then it is revealed left to right like a pen stroke. */
-@keyframes lw-write {
-  from { opacity: 0; clip-path: inset(-0.3em 100% -0.3em -0.2em); }
-  to { opacity: 1; clip-path: inset(-0.3em -0.3em -0.3em -0.2em); }
-}
+/* Phone letter: no flip. The page fades in and its words are "written" one after the other (see LetterPages.js: each
+   word / [data-lw-block] gets its own time slot through the Web Animations API). Until its slot comes an item is hidden. */
 .letter-stack[data-mode="phone"] .lw { display: inline-block; opacity: 0; }
-.letter-stack[data-mode="phone"] [data-write="true"] .lw { animation: lw-write 420ms ease-out both; }
+.letter-stack[data-mode="phone"] [data-lw-block] { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .letter-stack[data-mode="phone"] .lw { opacity: 1; animation: none !important; }
+  .letter-stack[data-mode="phone"] .lw,
+  .letter-stack[data-mode="phone"] [data-lw-block] { opacity: 1; }
 }
+
+/* "How to turn the page" hand (see LetterPages.js). It is shown ONCE, right after the letter opens: a tap on a phone, a swipe on the
+   desktop. It plays three times (HINT_MS in LetterPages.js) and then goes away; touching the letter or turning a page ends it at once. */
+.letter-hint { position: absolute; left: 50%; bottom: 16%; width: 0; height: 0; z-index: 30; pointer-events: none; }
+.letter-hint-hand {
+  position: absolute; left: -18px; top: -4px; /* the fingertip sits exactly on the centre point of .letter-hint */
+  color: #5a4a2f; opacity: 0; transform-origin: 18px 4px;
+  filter: drop-shadow(0 3px 4px rgba(60, 40, 10, 0.35));
+}
+.letter-hint-ripple {
+  position: absolute; left: -28px; top: -28px; width: 56px; height: 56px; border-radius: 9999px;
+  background: rgba(90, 74, 47, 0.28); opacity: 0;
+}
+.letter-hint-trail {
+  position: absolute; left: -76px; top: -1px; width: 152px; height: 3px; border-radius: 9999px; opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(90, 74, 47, 0.4)); transform-origin: right center;
+}
+.letter-hint[data-kind="tap"] .letter-hint-hand { animation: hint-tap 2100ms ease-in-out 3 both; }
+.letter-hint[data-kind="tap"] .letter-hint-ripple { animation: hint-ripple 2100ms ease-out 3 both; }
+.letter-hint[data-kind="tap"] .letter-hint-trail { display: none; }
+.letter-hint[data-kind="swipe"] .letter-hint-hand { animation: hint-swipe 2100ms ease-in-out 3 both; }
+.letter-hint[data-kind="swipe"] .letter-hint-trail { animation: hint-trail 2100ms ease-in-out 3 both; }
+.letter-hint[data-kind="swipe"] .letter-hint-ripple { display: none; }
+@keyframes hint-tap {
+  0% { opacity: 0; transform: translate(16px, 24px) scale(1); }
+  20% { opacity: 1; transform: translate(0, 0) scale(1); }
+  36% { opacity: 1; transform: translate(0, 0) scale(0.86); }
+  48% { opacity: 1; transform: translate(0, 0) scale(1); }
+  72% { opacity: 1; transform: translate(0, 0) scale(1); }
+  100% { opacity: 0; transform: translate(0, -6px) scale(1); }
+}
+@keyframes hint-ripple {
+  0%, 33% { opacity: 0; transform: scale(0.2); }
+  38% { opacity: 1; transform: scale(0.35); }
+  75% { opacity: 0; transform: scale(1.5); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+@keyframes hint-swipe {
+  0% { opacity: 0; transform: translate(76px, 0) rotate(8deg) scale(1); }
+  16% { opacity: 1; transform: translate(76px, 0) rotate(8deg) scale(1); }
+  26% { opacity: 1; transform: translate(76px, 0) rotate(8deg) scale(0.88); }
+  72% { opacity: 1; transform: translate(-76px, 0) rotate(-8deg) scale(0.88); }
+  84% { opacity: 1; transform: translate(-76px, 0) rotate(-8deg) scale(1); }
+  100% { opacity: 0; transform: translate(-90px, 0) rotate(-8deg) scale(1); }
+}
+@keyframes hint-trail {
+  0%, 22% { opacity: 0; transform: scaleX(0); }
+  30% { opacity: 1; transform: scaleX(0.1); }
+  72% { opacity: 1; transform: scaleX(1); }
+  92%, 100% { opacity: 0; transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .letter-hint { display: none; }
+}
+

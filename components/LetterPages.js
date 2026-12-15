@@ -1,6 +1,6 @@
 "use client";
 import { Children, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pointer } from "lucide-react";
 
 // On a phone the letter does not flip: the page just fades in and its words are "written" one after the other
 // (see .lw in globals.css). The desktop keeps the flip. <LetterWrite> splits text into words ONLY in phone mode.
@@ -11,8 +11,11 @@ export function LetterWrite({ children }) {
   if (!phone) return text;
   return text.split(/(\s+)/).map((t, i) => (t === "" || /^\s+$/.test(t) ? t : <span key={i} className="lw">{t}</span>));
 }
-const WRITE_TOTAL_MS = 3200; // the whole page is written in about this long (a short page writes slower, a long one faster)
-const WRITE_STEP_MAX = 60; // ms between two words at most
+const WRITE_TOTAL_MS = 5600; // the whole page is written in about this long (a short page writes slower, a long one faster)
+const WRITE_CHAR_MS_MAX = 70; // pen speed: ms per letter at most, so a very short page is not written painfully slowly
+const BLOCK_CHARS = 8; // a non-text block (the voice player) takes the time of about this many letters
+const HINT_MS = 6400; // the "tap / swipe" hand plays three times (see .letter-hint in globals.css) and then goes away
+let hintShown = false; // the hand is shown once per visit, even if the letter is closed and opened again
 
 const GAP = 32; // px between pages inside a card (they sit side by side and are clipped, so only "one page = width + gap" matters)
 const FLY_MS = 420; // the top card swings off to the left
@@ -50,9 +53,39 @@ export default function LetterPages({ children }) {
   const [dragging, setDragging] = useState(false);
   const cardRefs = useRef([]);
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 767px)").matches);
-  const [writing, setWriting] = useState(-1); // page whose words are being written now (phone only)
-  const [written, setWritten] = useState(-1); // the page that was written before it: kept visible while it fades out
-  const writingRef = useRef(-1);
+  const startedRef = useRef(false); // the first page has been written (phone only): later pages do not need to wait for the pop-up
+
+  // The "how to turn the page" hand (a tap on a phone, a swipe on the desktop). It is shown ONCE: the flag is module-level, so it
+  // does not come back when the letter is closed and opened again, and any touch / click / page turn ends it for good.
+  const [hint, setHint] = useState(false);
+  const hintTimer = useRef(null);
+  const prevFront = useRef(0);
+  const armHint = useCallback((ms) => {
+    if (hintShown || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    clearTimeout(hintTimer.current);
+    hintTimer.current = setTimeout(() => {
+      if (hintShown) return;
+      hintShown = true;
+      setHint(true);
+    }, ms);
+  }, []);
+  const dismissHint = useCallback(() => {
+    hintShown = true;
+    clearTimeout(hintTimer.current);
+    setHint(false);
+  }, []);
+  useEffect(() => {
+    if (prevFront.current !== front) {
+      prevFront.current = front;
+      dismissHint(); // the page was turned (tap, swipe, arrows, dots or keys): the visitor knows how it works
+    }
+  }, [front, dismissHint]);
+  useEffect(() => {
+    if (!hint) return;
+    const id = setTimeout(() => setHint(false), HINT_MS);
+    return () => clearTimeout(id);
+  }, [hint]);
+  useEffect(() => () => clearTimeout(hintTimer.current), []);
 
   useEffect(() => {
     const mq = window.matchMedia?.("(max-width: 767px)");
@@ -63,36 +96,68 @@ export default function LetterPages({ children }) {
     return () => mq.removeEventListener?.("change", on);
   }, []);
 
-  // Phone: when a page becomes the top one, give each word that is visible on it a delay (reading order), then start
-  // writing. The text is in every card (shifted sideways), so only the words inside the card's clip area count.
+  // Phone: when a page becomes the top one, its words (and any [data-lw-block], like the voice player) are written ONE
+  // AFTER THE OTHER: every item gets its own time slot that starts exactly when the previous one ends, so two items are
+  // never being revealed at the same time. A longer word gets a longer slot (pen speed is the same for every letter).
+  // The Web Animations API is used so the whole thing can be restarted cleanly (e.g. if the page count changes).
   useEffect(() => {
+    const cards = cardRefs.current;
+    const items = (card) => (card ? [...card.querySelectorAll(".lw, [data-lw-block]")] : []);
+    const clearAll = (except) =>
+      cards.forEach((card, i) => {
+        if (i !== except) items(card).forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+      });
     if (!phone) {
-      writingRef.current = -1;
-      setWriting(-1);
-      setWritten(-1);
+      clearAll(-1);
+      startedRef.current = false;
+      if (pages > 1) armHint(1600); // desktop: nothing is written, so the swipe hint comes soon after the letter pops up
       return;
     }
-    const first = writingRef.current === -1;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return; // the text is simply shown (see css)
+    const first = !startedRef.current;
+    startedRef.current = true;
     const id = setTimeout(() => {
-      const card = cardRefs.current[front];
-      if (!card) return;
-      const clip = card.querySelector("[data-clip]");
-      const words = [...card.querySelectorAll(".lw")];
-      if (clip && words.length) {
-        const c = clip.getBoundingClientRect();
-        const seen = words.filter((w) => {
-          const r = w.getBoundingClientRect();
-          return r.left >= c.left - 2 && r.right <= c.right + 2 && r.bottom > c.top && r.top < c.bottom;
-        });
-        const step = Math.min(WRITE_STEP_MAX, WRITE_TOTAL_MS / Math.max(1, seen.length));
-        seen.forEach((w, k) => (w.style.animationDelay = `${Math.round(k * step)}ms`));
-      }
-      setWritten(writingRef.current);
-      writingRef.current = front;
-      setWriting(front);
-      setTimeout(() => setWritten(-1), 400);
-    }, first ? 400 : 60); // the first page waits for the letter to finish popping up
-    return () => clearTimeout(id);
+      const card = cards[front];
+      const clip = card?.querySelector("[data-clip]");
+      if (!clip) return;
+      const all = items(card);
+      all.forEach((el) => el.getAnimations().forEach((a) => a.cancel()));
+      const c = clip.getBoundingClientRect();
+      // the text of every page is in every card (shifted sideways), so only the items whose centre is inside the clip area count
+      const seen = all.filter((el) => {
+        const r = el.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        return cx >= c.left && cx <= c.right && cy >= c.top && cy <= c.bottom;
+      });
+      // a word takes as long as its letters; a comma or a full stop adds a small pause, like a pen that stops for a moment
+      const weights = seen.map((el) => {
+        if (el.hasAttribute("data-lw-block")) return BLOCK_CHARS;
+        const w = el.textContent;
+        return w.length + 1 + (/[.!?…]["')\]]?$/.test(w) ? 4 : /[,;:]["')\]]?$/.test(w) ? 2 : 0);
+      });
+      const total = weights.reduce((a, b) => a + b, 0) || 1;
+      const perChar = Math.min(WRITE_CHAR_MS_MAX, WRITE_TOTAL_MS / total);
+      let t = 0;
+      seen.forEach((el, k) => {
+        const dur = weights[k] * perChar;
+        const keyframes = el.hasAttribute("data-lw-block")
+          ? [{ opacity: 0 }, { opacity: 1 }]
+          : [
+              { opacity: 0, clipPath: "inset(-0.3em 100% -0.3em -0.2em)" },
+              { opacity: 1, offset: 0.12 }, // a soft start instead of a hard edge
+              { opacity: 1, clipPath: "inset(-0.3em -0.3em -0.3em -0.2em)" },
+            ];
+        el.animate(keyframes, { delay: t, duration: dur, easing: "linear", fill: "both" });
+        t += dur;
+      });
+      if (pages > 1) armHint(t + 900); // the hand shows up once the first page has been written
+    }, first ? 500 : 60); // the first page waits for the letter to finish popping up
+    const cleanup = setTimeout(() => clearAll(front), 450); // the page that faded out is reset, ready to be written again
+    return () => {
+      clearTimeout(id);
+      clearTimeout(cleanup);
+    };
   }, [front, pages, phone]);
 
   const later = useCallback((fn, ms) => {
@@ -183,6 +248,7 @@ export default function LetterPages({ children }) {
 
   // Swipe or drag the top card: it follows the finger, and lets go to the left (next) or the right (back).
   function onPointerDown(e) {
+    dismissHint(); // the visitor touched the letter: they know how it works now
     moved.current = false;
     if (pages < 2 || busy.current) return;
     if (e.target instanceof HTMLElement && e.target.closest("audio, button, a, input")) return;
@@ -228,7 +294,7 @@ export default function LetterPages({ children }) {
 
   return (
     <PhoneContext.Provider value={phone}>
-      <div className="letter-stack w-full [container-type:inline-size]" data-single={pages === 1} data-mode={phone ? "phone" : undefined}>
+      <div className="letter-stack relative w-full [container-type:inline-size]" data-single={pages === 1} data-mode={phone ? "phone" : undefined}>
         <div
           className="grid"
           style={stackStyle}
@@ -273,7 +339,6 @@ export default function LetterPages({ children }) {
                 ref={(el) => (cardRefs.current[i] = el)}
                 className="letter-paper px-7 py-8 text-left motion-reduce:!transition-none"
                 data-top={isTop}
-                data-write={phone && (writing === i || written === i) ? "true" : "false"}
                 aria-hidden={!isTop}
                 inert={!isTop}
                 style={style}
@@ -296,6 +361,14 @@ export default function LetterPages({ children }) {
             );
           })}
         </div>
+        {hint && (
+          // shown ONCE, right after the letter opens: a hand that taps (phone) or swipes (desktop) the paper, so the visitor sees how to turn the page
+          <div className="letter-hint" data-kind={phone ? "tap" : "swipe"} aria-hidden="true">
+            <span className="letter-hint-trail" />
+            <span className="letter-hint-ripple" />
+            <Pointer className="letter-hint-hand" size={44} strokeWidth={1.5} fill="#ffffff" />
+          </div>
+        )}
       </div>
 
       {pages > 1 && (
