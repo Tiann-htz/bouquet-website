@@ -507,6 +507,8 @@ function PolaroidPhotos({ photos, show, tier }) {
   const aspect = phone ? PHONE_ASPECT : 1;
   const [ratios, setRatios] = useState({}); // photo url -> width / height of the real photo
   const [openIndex, setOpenIndex] = useState(null); // which photo is enlarged
+  const [pickedIndex, setPickedIndex] = useState(null); // which small polaroid is hidden: from the tap until the big one has shrunk back onto it
+  const [origin, setOrigin] = useState(null); // where that small polaroid sits (see photoOrigin)
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const closeViewer = useCallback(() => setOpenIndex(null), []);
@@ -525,14 +527,21 @@ function PolaroidPhotos({ photos, show, tier }) {
           show={show}
           ratio={ratios[src]}
           onRatio={(r) => setRatios((prev) => (prev[src] === r ? prev : { ...prev, [src]: r }))}
-          onOpen={() => setOpenIndex(i)}
+          hidden={pickedIndex === i}
+          onOpen={(el) => {
+            setOrigin(el ? photoOrigin(el, ratios[src] || 1, slots[i].r) : null);
+            setPickedIndex(i);
+            setOpenIndex(i);
+          }}
         />
       ))}
       {/* Rendered in <body> so the blur covers the whole screen (no parent transform can trap a fixed layer). */}
       {mounted &&
         createPortal(
-          <AnimatePresence>
-            {openSrc && <PhotoViewer key={openSrc} src={openSrc} index={openIndex} ratio={ratios[openSrc] || 1} tier={tier} onClose={closeViewer} />}
+          <AnimatePresence onExitComplete={() => setPickedIndex(null)}>
+            {openSrc && (
+              <PhotoViewer key={openSrc} src={openSrc} index={openIndex} ratio={ratios[openSrc] || 1} tier={tier} origin={origin} onClose={closeViewer} />
+            )}
           </AnimatePresence>,
           document.body,
         )}
@@ -545,7 +554,7 @@ function PolaroidPhotos({ photos, show, tier }) {
 // The frame takes the shape of the real photo (long, wide or square), so nothing is cut off. Every shape gets about
 // the same area, so a long photo is not huge and a wide one is not tiny. Tapping it opens the big view (PhotoViewer).
 // The outer div only positions it (centered on the slot); the figure inside is what animates.
-function Polaroid({ src, index, slot, aspect, tier, show, ratio, onRatio, onOpen }) {
+function Polaroid({ src, index, slot, aspect, tier, show, ratio, onRatio, onOpen, hidden }) {
   const lite = tier === "low"; // lightest tier: the photo only fades in (no scale / lift), a smaller shadow, no hover grow
   const [loaded, setLoaded] = useState(false);
   const imgRef = useRef(null);
@@ -577,17 +586,18 @@ function Polaroid({ src, index, slot, aspect, tier, show, ratio, onRatio, onOpen
   return (
     <div
       className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
-      style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, pointerEvents: ready ? "auto" : "none" }}
+      // hidden = this photo is picked up (the big view shows it); it comes back the moment the big one is put down on it
+      style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, pointerEvents: ready ? "auto" : "none", visibility: hidden ? "hidden" : undefined }}
     >
       <motion.figure
         role="button"
         tabIndex={ready ? 0 : -1}
         aria-label={`Open photo ${index + 1}`}
-        onClick={onOpen}
+        onClick={(e) => onOpen(e.currentTarget)}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            onOpen();
+            onOpen(e.currentTarget);
           }
         }}
         initial={lite ? { opacity: 0.01, rotate: slot.r } : { opacity: 0.01, scale: 0.8, y: 18, rotate: slot.r * 2 }}
@@ -618,9 +628,28 @@ function Polaroid({ src, index, slot, aspect, tier, show, ratio, onRatio, onOpen
   );
 }
 
+// Where the tapped polaroid sits, as a transform that moves the big photo (centered on the screen) onto it:
+// x / y = how far its center is from the screen center, scale = polaroid width / big width, rotate = the polaroid's tilt.
+// The big width here is the same formula PhotoViewer uses for `width` below. Keep the two in step.
+function photoOrigin(el, ratio, rotate) {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const k = PHOTO_SHARE / ratio + FRAME_EXTRA;
+  const bigW = Math.min(0.88 * vw, 34 * rem, (0.82 * vh) / k);
+  const rect = el.getBoundingClientRect();
+  if (!bigW || !rect.width) return null;
+  return { x: rect.left + rect.width / 2 - vw / 2, y: rect.top + rect.height / 2 - vh / 2, scale: el.offsetWidth / bigW, rotate };
+}
+
 // The big view: the page behind goes soft and blurred while the polaroid floats in the middle, in focus.
-// Moving the pointer (or a finger) over it tilts it in 3D with a little shine. Tap outside, press Esc or the X to close.
-function PhotoViewer({ src, index, ratio, tier, onClose }) {
+// It is picked up from the tapped polaroid (grows from its spot) and put back down on it when closed (shrinks back to its spot, then the
+// small one shows again), the same way the polaroids pop in. Only transform animates. Moving the pointer (or a finger) over it tilts it
+// in 3D with a little shine. Tap outside, press Esc or the X to close.
+function PhotoViewer({ src, index, ratio, tier, origin, onClose }) {
+  const prefersReduced = useReducedMotion();
+  const from = origin && !prefersReduced ? origin : null; // no origin or reduced motion: a plain fade
+  const closeTween = { duration: tier === "low" ? 0.24 : 0.32, ease: [0.32, 0.72, 0, 1] };
   // The 3D tilt + shine and the blurred backdrop are only for the strongest tier (they are heavy on a slow phone).
   const reduce = useReducedMotion() || tier !== "high";
   const mx = useMotionValue(0); // pointer position inside the photo, -0.5 .. 0.5
@@ -666,7 +695,7 @@ function PhotoViewer({ src, index, ratio, tier, onClose }) {
       className={`fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center p-4 ${tier === "high" ? "bg-black/40 backdrop-blur-md" : "bg-black/70"}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+      exit={{ opacity: 0, transition: { duration: from ? closeTween.duration : 0.25 } }}
       transition={{ duration: 0.25 }}
       onClick={onClose}
     >
@@ -680,10 +709,14 @@ function PhotoViewer({ src, index, ratio, tier, onClose }) {
       </button>
       <motion.div
         style={{ width }}
-        initial={{ opacity: 0, scale: 0.6, y: 50, rotate: -9 }}
-        animate={{ opacity: 1, scale: 1, y: 0, rotate: -2 }}
-        exit={{ opacity: 0, scale: 0.85, y: 24, rotate: -6 }}
-        transition={tier === "low" ? { duration: 0.22, ease: "easeOut" } : { type: "spring", stiffness: 240, damping: 22 }}
+        initial={from ? { opacity: 1, x: from.x, y: from.y, scale: from.scale, rotate: from.rotate } : { opacity: 0, rotate: -2 }}
+        animate={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: -2 }}
+        exit={
+          from
+            ? { opacity: 1, x: from.x, y: from.y, scale: from.scale, rotate: from.rotate, transition: closeTween }
+            : { opacity: 0, transition: { duration: 0.2 } }
+        }
+        transition={tier === "low" || !from ? { duration: 0.22, ease: "easeOut" } : { type: "spring", stiffness: 240, damping: 22 }}
         className="cursor-default"
         onClick={(e) => e.stopPropagation()}
         onPointerMove={move}
