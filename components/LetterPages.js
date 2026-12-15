@@ -1,6 +1,18 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Children, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+
+// On a phone the letter does not flip: the page just fades in and its words are "written" one after the other
+// (see .lw in globals.css). The desktop keeps the flip. <LetterWrite> splits text into words ONLY in phone mode.
+const PhoneContext = createContext(false);
+export function LetterWrite({ children }) {
+  const phone = useContext(PhoneContext);
+  const text = Children.toArray(children).join("");
+  if (!phone) return text;
+  return text.split(/(\s+)/).map((t, i) => (t === "" || /^\s+$/.test(t) ? t : <span key={i} className="lw">{t}</span>));
+}
+const WRITE_TOTAL_MS = 3200; // the whole page is written in about this long (a short page writes slower, a long one faster)
+const WRITE_STEP_MAX = 60; // ms between two words at most
 
 const GAP = 32; // px between pages inside a card (they sit side by side and are clipped, so only "one page = width + gap" matters)
 const FLY_MS = 420; // the top card swings off to the left
@@ -36,6 +48,52 @@ export default function LetterPages({ children }) {
   const [entering, setEntering] = useState(null); // card that is about to fly in from the left
   const [dx, setDx] = useState(0); // how far the top card is being dragged
   const [dragging, setDragging] = useState(false);
+  const cardRefs = useRef([]);
+  const [phone, setPhone] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 767px)").matches);
+  const [writing, setWriting] = useState(-1); // page whose words are being written now (phone only)
+  const [written, setWritten] = useState(-1); // the page that was written before it: kept visible while it fades out
+  const writingRef = useRef(-1);
+
+  useEffect(() => {
+    const mq = window.matchMedia?.("(max-width: 767px)");
+    if (!mq) return;
+    const on = () => setPhone(mq.matches);
+    on();
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
+
+  // Phone: when a page becomes the top one, give each word that is visible on it a delay (reading order), then start
+  // writing. The text is in every card (shifted sideways), so only the words inside the card's clip area count.
+  useEffect(() => {
+    if (!phone) {
+      writingRef.current = -1;
+      setWriting(-1);
+      setWritten(-1);
+      return;
+    }
+    const first = writingRef.current === -1;
+    const id = setTimeout(() => {
+      const card = cardRefs.current[front];
+      if (!card) return;
+      const clip = card.querySelector("[data-clip]");
+      const words = [...card.querySelectorAll(".lw")];
+      if (clip && words.length) {
+        const c = clip.getBoundingClientRect();
+        const seen = words.filter((w) => {
+          const r = w.getBoundingClientRect();
+          return r.left >= c.left - 2 && r.right <= c.right + 2 && r.bottom > c.top && r.top < c.bottom;
+        });
+        const step = Math.min(WRITE_STEP_MAX, WRITE_TOTAL_MS / Math.max(1, seen.length));
+        seen.forEach((w, k) => (w.style.animationDelay = `${Math.round(k * step)}ms`));
+      }
+      setWritten(writingRef.current);
+      writingRef.current = front;
+      setWriting(front);
+      setTimeout(() => setWritten(-1), 400);
+    }, first ? 400 : 60); // the first page waits for the letter to finish popping up
+    return () => clearTimeout(id);
+  }, [front, pages, phone]);
 
   const later = useCallback((fn, ms) => {
     timers.current.push(setTimeout(fn, ms));
@@ -69,13 +127,18 @@ export default function LetterPages({ children }) {
     (t) => {
       if (busy.current || pages < 2) return;
       busy.current = true;
+      if (phone) {
+        setFront(t); // phone: no flip, the page just fades in and gets written
+        later(() => (busy.current = false), 350);
+        return;
+      }
       setDx(0);
       setLeaving(front);
       setFront(t);
       later(() => setLeaving(null), SWITCH_MS); // now it slides in behind the pile
       later(() => (busy.current = false), SWITCH_MS + 120);
     },
-    [front, pages, later],
+    [front, pages, later, phone],
   );
 
   // Card `t` comes in from the left and lands on top of the pile.
@@ -83,6 +146,11 @@ export default function LetterPages({ children }) {
     (t) => {
       if (busy.current || pages < 2) return;
       busy.current = true;
+      if (phone) {
+        setFront(t); // phone: no flip, the page just fades in and gets written
+        later(() => (busy.current = false), 350);
+        return;
+      }
       setDx(0);
       setEntering(t); // first it is placed off to the left, invisible
       later(() => {
@@ -91,7 +159,7 @@ export default function LetterPages({ children }) {
       }, 40);
       later(() => (busy.current = false), 40 + 240);
     },
-    [pages, later],
+    [pages, later, phone],
   );
 
   const next = () => flyOut((front + 1) % pages);
@@ -132,7 +200,7 @@ export default function LetterPages({ children }) {
       setDragging(true);
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }
-    setDx(Math.max(-260, Math.min(120, mx)));
+    if (!phone) setDx(Math.max(-260, Math.min(120, mx))); // phone: the page does not follow the finger, a swipe just turns it
   }
   function endDrag(e, cancelled) {
     const s = drag.current;
@@ -159,8 +227,8 @@ export default function LetterPages({ children }) {
   const stackStyle = { touchAction: "pan-y", userSelect: dragging ? "none" : undefined, cursor: pages > 1 ? (dragging ? "grabbing" : "pointer") : undefined };
 
   return (
-    <>
-      <div className="letter-stack w-full [container-type:inline-size]" data-single={pages === 1}>
+    <PhoneContext.Provider value={phone}>
+      <div className="letter-stack w-full [container-type:inline-size]" data-single={pages === 1} data-mode={phone ? "phone" : undefined}>
         <div
           className="grid"
           style={stackStyle}
@@ -177,14 +245,17 @@ export default function LetterPages({ children }) {
             const isTop = pos === 0 && !isLeaving;
             const away = isLeaving || isEntering;
             const rest = `translateX(${isTop && dx ? dx : 0}px) rotate(${tiltOf(i, pos) + (isTop && dx ? dx * 0.03 : 0)}deg)`;
-            return (
-              <div
-                key={i}
-                className="letter-paper px-7 py-8 text-left motion-reduce:!transition-none"
-                data-top={isTop}
-                aria-hidden={!isTop}
-                inert={!isTop}
-                style={{
+            // phone: no pile and no flip. Only the top page is shown, the others are invisible; a page change is a fade.
+            const style = phone
+              ? {
+                  gridArea: "1 / 1",
+                  zIndex: isTop ? 2 : 1,
+                  opacity: isTop ? 1 : 0,
+                  visibility: isTop ? "visible" : "hidden",
+                  pointerEvents: isTop ? "auto" : "none",
+                  transition: `opacity 300ms ease, visibility 0s linear ${isTop ? 0 : 300}ms`,
+                }
+              : {
                   gridArea: "1 / 1",
                   zIndex: away ? pages + 2 : pages - pos,
                   transformOrigin: ORIGIN,
@@ -195,9 +266,19 @@ export default function LetterPages({ children }) {
                     isEntering || (dragging && isTop)
                       ? "none"
                       : `transform ${isLeaving ? FLY_MS : SETTLE_MS}ms ${EASE}, opacity 300ms ease`,
-                }}
+                };
+            return (
+              <div
+                key={i}
+                ref={(el) => (cardRefs.current[i] = el)}
+                className="letter-paper px-7 py-8 text-left motion-reduce:!transition-none"
+                data-top={isTop}
+                data-write={phone && (writing === i || written === i) ? "true" : "false"}
+                aria-hidden={!isTop}
+                inert={!isTop}
+                style={style}
               >
-                <div className="-mx-2 -my-2 overflow-hidden px-2 py-2">
+                <div data-clip className="-mx-2 -my-2 overflow-hidden px-2 py-2">
                   <div
                     ref={i === 0 ? flowRef : null}
                     className="max-h-[calc(78dvh-6.5rem)] pb-2 pt-1 [overflow-wrap:anywhere] [word-break:break-word] [&>div]:break-inside-avoid"
@@ -251,6 +332,6 @@ export default function LetterPages({ children }) {
           </button>
         </div>
       )}
-    </>
+    </PhoneContext.Provider>
   );
 }

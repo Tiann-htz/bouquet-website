@@ -5,7 +5,7 @@ import { AnimatePresence, motion, MotionConfig, useMotionTemplate, useMotionValu
 import Bouquet from "@/components/Bouquet";
 import AnimatedEnvelope from "@/components/AnimatedEnvelope";
 import { Background, BACKGROUNDS } from "@/components/Backgrounds";
-import LetterPages from "@/components/LetterPages";
+import LetterPages, { LetterWrite } from "@/components/LetterPages";
 import { Gift, Mic, X } from "lucide-react";
 import Button3D from "@/components/Button3D";
 import SiteCredit from "@/components/SiteCredit";
@@ -411,9 +411,9 @@ function LetterViewer({ data, tier, origin, audioRef, onClose }) {
           <X size={20} aria-hidden="true" />
         </button>
         <LetterPages>
-          {data.to && <p className="font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance">Dear {data.to},</p>}
+          {data.to && <p className="font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance"><LetterWrite>Dear {data.to},</LetterWrite></p>}
           {data.letter?.trim() && (
-            <p className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-letter)] text-[clamp(1.25rem,7.6cqw,1.875rem)] leading-[1.55]">{data.letter}</p>
+            <p className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-letter)] text-[clamp(1.25rem,7.6cqw,1.875rem)] leading-[1.55]"><LetterWrite>{data.letter}</LetterWrite></p>
           )}
           {data.voice && (
             <div className="mt-5">
@@ -431,7 +431,7 @@ function LetterViewer({ data, tier, origin, audioRef, onClose }) {
               />
             </div>
           )}
-          {data.from && <p className="mt-5 text-right font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance">— {data.from}</p>}
+          {data.from && <p className="mt-5 text-right font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance"><LetterWrite>— {data.from}</LetterWrite></p>}
         </LetterPages>
       </motion.div>
     </motion.div>

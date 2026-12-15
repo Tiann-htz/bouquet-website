@@ -396,3 +396,14 @@ body.photo-open .eq-bar {
     transform: scaleY(0.3);
   }
 }
+/* Phone letter: no flip. The page fades in and its words are "written" one after the other (see LetterPages.js).
+   Each word is hidden until its page is the one being written, then it is revealed left to right like a pen stroke. */
+@keyframes lw-write {
+  from { opacity: 0; clip-path: inset(-0.3em 100% -0.3em -0.2em); }
+  to { opacity: 1; clip-path: inset(-0.3em -0.3em -0.3em -0.2em); }
+}
+.letter-stack[data-mode="phone"] .lw { display: inline-block; opacity: 0; }
+.letter-stack[data-mode="phone"] [data-write="true"] .lw { animation: lw-write 420ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .letter-stack[data-mode="phone"] .lw { opacity: 1; animation: none !important; }
+}
