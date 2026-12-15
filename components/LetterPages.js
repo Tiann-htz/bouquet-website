@@ -1,6 +1,6 @@
 "use client";
 import { Children, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Pointer } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // On a phone the letter does not flip: the page just fades in and its words are "written" one after the other
 // (see .lw in globals.css). The desktop keeps the flip. <LetterWrite> splits text into words ONLY in phone mode.
@@ -14,6 +14,34 @@ export function LetterWrite({ children }) {
 const WRITE_TOTAL_MS = 5600; // the whole page is written in about this long (a short page writes slower, a long one faster)
 const WRITE_CHAR_MS_MAX = 70; // pen speed: ms per letter at most, so a very short page is not written painfully slowly
 const BLOCK_CHARS = 8; // a non-text block (the voice player) takes the time of about this many letters
+// Little hand for the "how to turn the page" hint. Plain SVG shapes only (no filters/gradients) so it stays cheap to animate.
+// Palette matches the bouquet: cream skin, warm brown ink outline, lavender cuff with a rose ribbon line. The fingertip is at (18, 4).
+function HintHand({ className }) {
+  // Pointing hand: index finger up, three curled fingers stepping down on the right, thumb on the left, tilted a little so it reads as
+  // "tap here". The tilt rotates around the fingertip (18, 4), so the tip stays exactly where the animation expects it.
+  const shapes = (
+    <>
+      <rect x="32" y="22" width="5.5" height="10" rx="2.75" />
+      <rect x="27" y="20.5" width="6.5" height="12" rx="3.25" />
+      <rect x="22" y="19.5" width="6.5" height="13" rx="3.25" />
+      <rect x="9" y="23" width="27" height="20" rx="8" />
+      <rect x="14" y="4" width="8" height="28" rx="4" />
+      <ellipse cx="10.5" cy="32" rx="4.5" ry="8" transform="rotate(-22 10.5 32)" />
+    </>
+  );
+  return (
+    <svg className={className} width="44" height="54" viewBox="0 0 44 54" aria-hidden="true">
+      <g transform="rotate(-10 18 4)">
+        <g fill="#6b4a3a" stroke="#6b4a3a" strokeWidth="3.2" strokeLinejoin="round">{shapes}</g>
+        <g fill="#fffaf3">{shapes}</g>
+        <path d="M28.2 24v8M33.3 25v7M22 28.5v4" fill="none" stroke="#6b4a3a" strokeWidth="1.2" strokeLinecap="round" />
+        <rect x="11" y="41" width="22" height="9" rx="3" fill="#cdbfe8" stroke="#6b4a3a" strokeWidth="1.6" />
+        <path d="M13.5 45.5h17" stroke="#d96a8f" strokeWidth="1.6" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+}
+
 const HINT_MS = 6400; // the "tap / swipe" hand plays three times (see .letter-hint in globals.css) and then goes away
 let hintShown = false; // the hand is shown once per visit, even if the letter is closed and opened again
 
@@ -366,7 +394,7 @@ export default function LetterPages({ children }) {
           <div className="letter-hint" data-kind={phone ? "tap" : "swipe"} aria-hidden="true">
             <span className="letter-hint-trail" />
             <span className="letter-hint-ripple" />
-            <Pointer className="letter-hint-hand" size={44} strokeWidth={1.5} fill="#ffffff" />
+            <HintHand className="letter-hint-hand" />
           </div>
         )}
       </div>
