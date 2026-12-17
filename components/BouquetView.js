@@ -39,8 +39,10 @@ function ViewInner({ data }) {
   }, []);
   const audioRef = useRef(null);
   const miniRef = useRef(null);
+  const miniTimer = useRef(null);
   const [letterOpen, setLetterOpen] = useState(false);
-  const [origin, setOrigin] = useState({ x: 0, y: 0 });
+  const [origin, setOrigin] = useState({ x: 0, y: 0, scale: 0.25, rotate: 6, dur: 0.35 });
+  const [miniHidden, setMiniHidden] = useState(false); // the mini envelope is hidden from the tap until the letter has shrunk back onto it
   const [cardGone, setCardGone] = useState(false); // the closed card has faded out and is removed (see below)
   const [bloomDone, setBloomDone] = useState(false); // the bloom has finished: drop its GPU layers (see .bloom-done in globals.css)
   const [musicOff, setMusicOff] = useState(false); // the visitor paused the music with the button
@@ -70,19 +72,38 @@ function ViewInner({ data }) {
     [],
   );
 
+  // Where the mini envelope sits, as a transform that moves the letter (centered on the screen) onto it:
+  // x / y = how far its center is from the screen center, scale = envelope width / letter width, rotate = the envelope's tilt.
+  // The letter width here is the same formula LetterViewer uses (w-[min(92vw,30rem)]). Keep the two in step.
   const originOf = () => {
-    const r = miniRef.current?.getBoundingClientRect();
-    if (!r) return { x: 0, y: window.innerHeight * 0.3 };
-    return { x: r.left + r.width / 2 - window.innerWidth / 2, y: r.top + r.height / 2 - window.innerHeight / 2 };
+    const el = miniRef.current;
+    const r = el?.getBoundingClientRect();
+    if (!r) return { x: 0, y: window.innerHeight * 0.3, scale: 0.25, rotate: 6, dur: 0.35 };
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return { x: 0, y: 0, scale: 1, rotate: 0, dur: 0.25, plain: true };
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const letterW = Math.min(0.92 * window.innerWidth, 30 * rem);
+    return {
+      x: r.left + r.width / 2 - window.innerWidth / 2,
+      y: r.top + r.height / 2 - window.innerHeight / 2,
+      scale: el.offsetWidth / letterW || 0.25,
+      rotate: 6,
+      dur: tier === "low" ? 0.24 : 0.35,
+    };
   };
   const openLetter = () => {
+    clearTimeout(miniTimer.current);
     setOrigin(originOf());
+    setMiniHidden(true);
     setLetterOpen(true);
   };
   const closeLetter = useCallback(() => {
-    setOrigin(originOf());
+    const o = originOf();
+    setOrigin(o);
     setLetterOpen(false);
-  }, []);
+    // show the mini envelope while the letter is still on top of it (at 70% of the shrink); the letter then fades away over it
+    clearTimeout(miniTimer.current);
+    miniTimer.current = setTimeout(() => setMiniHidden(false), o.plain ? 0 : o.dur * 700);
+  }, [tier]);
 
   function toggleMusic() {
     const a = audioRef.current;
@@ -268,8 +289,10 @@ function ViewInner({ data }) {
                     onClick={openLetter}
                     aria-label="Read the letter"
                     tabIndex={letterOpen ? -1 : 0}
-                    className={`absolute bottom-[21%] left-[62%] z-30 w-[20%] rotate-6 md:bottom-[3%] md:left-[61%] md:w-[19%] cursor-pointer drop-shadow-md transition-[opacity,scale,translate,rotate] duration-300 ease-out hover:-translate-y-1 hover:rotate-2 hover:scale-110 active:scale-95 ${
-                      letterOpen ? "pointer-events-none opacity-0" : "opacity-100"
+                    // miniHidden = the letter is picked up from here: it stays hidden until the letter has shrunk back onto it
+                    style={{ visibility: miniHidden ? "hidden" : undefined }}
+                    className={`absolute bottom-[21%] left-[62%] z-30 w-[20%] rotate-6 md:bottom-[3%] md:left-[61%] md:w-[19%] cursor-pointer drop-shadow-md transition-[scale,translate,rotate] duration-300 ease-out hover:-translate-y-1 hover:rotate-2 hover:scale-110 active:scale-95 ${
+                      letterOpen ? "pointer-events-none" : ""
                     }`}
                   >
                     <AnimatedEnvelope color={envColor} variant={envDef.id} pattern={envDef.id !== "plain"} seed={1} id="view-env-mini" step={2} />
@@ -282,7 +305,7 @@ function ViewInner({ data }) {
       </div>
       {showLetter &&
         createPortal(
-          <AnimatePresence custom={origin}>
+          <AnimatePresence custom={origin} onExitComplete={() => setMiniHidden(false)}>
             {letterOpen && <LetterViewer key="letter" data={data} tier={tier} origin={origin} audioRef={audioRef} onClose={closeLetter} />}
           </AnimatePresence>,
           document.body,
@@ -361,9 +384,28 @@ function GiftNotFound() {
   );
 }
 
+// The letter is picked up from the mini envelope (grows from its spot) and put back down on it when closed (shrinks back to its size, spot
+// and tilt, then the mini envelope shows again), the same way the polaroid photos work. Only transform animates. See originOf above.
+// o = { x, y, scale, rotate, dur } from originOf(); o.plain (reduced motion) is a plain fade.
 const LETTER_POP = {
-  hidden: (o) => ({ opacity: 0, scale: 0.25, x: o.x, y: o.y }),
-  shown: { opacity: 1, scale: 1, x: 0, y: 0 },
+  hidden: (o) =>
+    o.plain
+      ? { opacity: 0, transition: { duration: 0.25 } }
+      : { opacity: 1, scale: o.scale, x: o.x, y: o.y, rotate: o.rotate, transition: { duration: o.dur, ease: [0.32, 0.72, 0, 1] } },
+  shown: { opacity: 1, scale: 1, x: 0, y: 0, rotate: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } },
+  // closing: same shrink, but the letter only fades in the last 20%. By then the mini envelope is already showing underneath
+  // (closeLetter reveals it at 70%), so there is no empty frame and no hard swap between the paper and the envelope.
+  leave: (o) =>
+    o.plain
+      ? { opacity: 0, transition: { duration: 0.25 } }
+      : {
+          opacity: 0,
+          scale: o.scale,
+          x: o.x,
+          y: o.y,
+          rotate: o.rotate,
+          transition: { duration: o.dur, ease: [0.32, 0.72, 0, 1], opacity: { delay: o.dur * 0.8, duration: o.dur * 0.2, ease: "linear" } },
+        },
 };
 
 function LetterViewer({ data, tier, origin, audioRef, onClose }) {
@@ -388,7 +430,7 @@ function LetterViewer({ data, tier, origin, audioRef, onClose }) {
       className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4" /* no backdrop blur here: the cards animate on top of it, and a blurred backdrop gets recomputed on every frame of the page flip */
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
+      exit={{ opacity: 0, transition: { duration: origin?.plain ? 0.3 : origin?.dur ?? 0.35 } }}
       transition={{ duration: 0.3 }}
       onClick={onClose}
     >
@@ -397,8 +439,7 @@ function LetterViewer({ data, tier, origin, audioRef, onClose }) {
         custom={origin}
         initial="hidden"
         animate="shown"
-        exit="hidden"
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        exit="leave" /* the open and close tweens live inside LETTER_POP (they differ) */
         className="relative w-[min(92vw,30rem)]"
         onClick={(e) => e.stopPropagation()}
       >
@@ -511,7 +552,15 @@ function PolaroidPhotos({ photos, show, tier }) {
   const [origin, setOrigin] = useState(null); // where that small polaroid sits (see photoOrigin)
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  const closeViewer = useCallback(() => setOpenIndex(null), []);
+  const revealTimer = useRef(null);
+  const reducedMotion = useReducedMotion();
+  // On close the small polaroid is shown again at 70% of the shrink, while the big photo is still on top of it (it fades away over it).
+  // Reduced motion (plain fade) just waits for the big one to be gone (onExitComplete below).
+  const closeViewer = useCallback(() => {
+    setOpenIndex(null);
+    clearTimeout(revealTimer.current);
+    if (!reducedMotion) revealTimer.current = setTimeout(() => setPickedIndex(null), (tier === "low" ? 0.24 : 0.32) * 700);
+  }, [tier, reducedMotion]);
   const openSrc = openIndex === null ? null : list[openIndex];
 
   return (
@@ -529,6 +578,7 @@ function PolaroidPhotos({ photos, show, tier }) {
           onRatio={(r) => setRatios((prev) => (prev[src] === r ? prev : { ...prev, [src]: r }))}
           hidden={pickedIndex === i}
           onOpen={(el) => {
+            clearTimeout(revealTimer.current);
             setOrigin(el ? photoOrigin(el, ratios[src] || 1, slots[i].r) : null);
             setPickedIndex(i);
             setOpenIndex(i);
@@ -713,7 +763,16 @@ function PhotoViewer({ src, index, ratio, tier, origin, onClose }) {
         animate={{ opacity: 1, x: 0, y: 0, scale: 1, rotate: -2 }}
         exit={
           from
-            ? { opacity: 1, x: from.x, y: from.y, scale: from.scale, rotate: from.rotate, transition: closeTween }
+            ? // same shrink back onto the polaroid, but the big photo only fades in the last 20%: the small one is already showing under it
+              // (PolaroidPhotos reveals it at 70%), so there is no empty frame at the end
+              {
+                opacity: 0,
+                x: from.x,
+                y: from.y,
+                scale: from.scale,
+                rotate: from.rotate,
+                transition: { ...closeTween, opacity: { delay: closeTween.duration * 0.8, duration: closeTween.duration * 0.2, ease: "linear" } },
+              }
             : { opacity: 0, transition: { duration: 0.2 } }
         }
         transition={tier === "low" || !from ? { duration: 0.22, ease: "easeOut" } : { type: "spring", stiffness: 240, damping: 22 }}
