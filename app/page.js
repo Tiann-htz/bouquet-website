@@ -5,14 +5,65 @@ import FloatingBits from "@/components/FloatingBits";
 import Button3D from "@/components/Button3D";
 import Faq from "@/components/Faq";
 import ContactForm from "@/components/ContactForm";
+import StepsReveal from "@/components/StepsReveal";
 import { CONTACT_EMAIL } from "@/lib/site";
 
+// The same six steps, in the same order and with the same names, as the tabs on /create (see STEPS in app/create/page.js).
 const STEPS = [
-  { n: "1", title: "Build", text: "Pick flowers, fillers, a wrapper, a ribbon and a little friend to sit beside your bouquet." },
-  { n: "2", title: "Write", text: "Add photos and a letter from the heart, or record a voice message." },
-  { n: "3", title: "Wrap", text: "Choose an envelope with a wax seal, a card, a scene and romantic music." },
-  { n: "4", title: "Send", text: "Share it by email, QR code or link. They open the gift and the bouquet blooms." },
+  { n: "1", icon: "bouquet", title: "Bouquet", text: "Wrapper, flowers, fillers, ribbon and extras." },
+  { n: "2", icon: "letter", title: "Letter", text: "Write your letter. Add photos or a voice message." },
+  { n: "3", icon: "names", title: "Names", text: "Who it is for and who it is from." },
+  { n: "4", icon: "look", title: "Look", text: "Pick the envelope and the scene." },
+  { n: "5", icon: "music", title: "Music", text: "Choose a song, or none." },
+  { n: "6", icon: "send", title: "Send", text: "Share it by link, QR code or email." },
 ];
+
+// Step icons are inline SVG paths (same 24px line style as the contact icons): no extra requests, no icon library, always sharp.
+const ICONS = {
+  bouquet: (
+    <>
+      <path d="M7 5c0 5.5 2 8.5 5 8.5s5-3 5-8.5l-2.6 2L12 3.5 9.6 7 7 5z" />
+      <path d="M12 13.5V21" />
+      <path d="M12 19c-2.2 0-3.8-1-4.8-3" />
+      <path d="M12 18c2.2 0 3.8-1 4.8-3" />
+    </>
+  ),
+  letter: (
+    <>
+      <rect x="5" y="3" width="14" height="18" rx="2.5" />
+      <path d="M9 8h6M9 12h6M9 16h3" />
+    </>
+  ),
+  names: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 20c0-3.6 3-6 7-6s7 2.4 7 6" />
+    </>
+  ),
+  look: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="m21 16-4.5-4.5L8 20" />
+    </>
+  ),
+  music: (
+    <>
+      <path d="M9 18V5l11-2v13" />
+      <circle cx="6" cy="18" r="3" />
+      <circle cx="17" cy="16" r="3" />
+    </>
+  ),
+  send: (
+    <>
+      <path d="m22 2-7 20-4-9-9-4 20-7Z" />
+      <path d="M22 2 11 13" />
+    </>
+  ),
+};
+
+// The headline is split into words so each one can bloom on its own (see .hero-word in landing.css).
+const HEADLINE = "A bouquet that never wilts".split(" ");
 
 const TITLE = "font-[family-name:var(--font-brush)] text-3xl text-rose-600 sm:text-4xl";
 
@@ -32,22 +83,32 @@ export default function Home() {
             <div className="relative flex max-w-2xl flex-col items-center text-center">
               {/* Brand mark */}
               <div className="flex flex-col items-center gap-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/logo.png" alt="" width={72} height={72} className="h-16 w-16 drop-shadow-md sm:h-[4.5rem] sm:w-[4.5rem]" />
-                <p className="flex items-center gap-3 font-[family-name:var(--font-ui)] text-sm font-semibold uppercase tracking-[0.32em] text-rose-700 sm:text-base">
-                  <span className="h-px w-8 bg-rose-300 sm:w-12" aria-hidden="true" />
+                {/* The logo pops in once, then floats very gently. Two layers so the two animations never fight over transform. */}
+                <span className="hero-pop block">
+                  <span className="hero-bob block">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/logo.png" alt="" width={72} height={72} className="h-16 w-16 drop-shadow-md sm:h-[4.5rem] sm:w-[4.5rem]" />
+                  </span>
+                </span>
+                <p className="hero-fade flex items-center gap-3 font-[family-name:var(--font-ui)] text-sm font-semibold uppercase tracking-[0.32em] text-rose-700 sm:text-base" style={{ "--d": "0.15s" }}>
+                  <span className="hero-line-l h-px w-8 bg-rose-300 sm:w-12" aria-hidden="true" />
                   Bouquet of Love
-                  <span className="h-px w-8 bg-rose-300 sm:w-12" aria-hidden="true" />
+                  <span className="hero-line-r h-px w-8 bg-rose-300 sm:w-12" aria-hidden="true" />
                 </p>
               </div>
 
               <h1 className="mt-6 font-[family-name:var(--font-brush)] text-5xl leading-[1.2] text-balance text-rose-600 drop-shadow-[0_2px_0_rgba(255,255,255,0.9)] sm:text-6xl lg:text-7xl">
-                A bouquet that never wilts
+                {HEADLINE.map((w, i) => (
+                  <span key={i} className="hero-word" style={{ "--w": i, "--r": i % 2 === 0 ? "-6deg" : "5deg" }}>
+                    {w}
+                  </span>
+                )).flatMap((el, i) => (i ? [" ", el] : [el]))}
               </h1>
-              <p className="mt-5 max-w-lg text-lg leading-relaxed text-rose-950/80 sm:text-xl">
+              <p className="hero-fade mt-5 max-w-lg text-lg leading-relaxed text-rose-950/80 sm:text-xl" style={{ "--d": "1s" }}>
                 Build it flower by flower, tuck a letter inside, and send it to someone you love with a single link.
               </p>
-              <div className="mt-8 flex flex-wrap justify-center gap-4">
+              {/* The animation sits on this wrapper, not on the buttons, so the buttons keep their own press effect. */}
+              <div className="hero-inflate mt-8 flex flex-wrap justify-center gap-4" style={{ "--d": "1.2s" }}>
                 <Button3D href="/create" size="lg">
                   Create a Bouquet
                 </Button3D>
@@ -55,7 +116,7 @@ export default function Home() {
                   How it works
                 </Button3D>
               </div>
-              <p className="mt-5 text-sm text-rose-900/60">Free to make. No account needed.</p>
+              <p className="hero-fade mt-5 text-sm text-rose-900/60" style={{ "--d": "1.45s" }}>Free to make. No account needed.</p>
             </div>
           </section>
 
@@ -63,21 +124,40 @@ export default function Home() {
             <h2 id="how-title" className={`${TITLE} text-center`}>
               How it works
             </h2>
-            <ol className="mt-12 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+            <p className="mx-auto mt-3 max-w-xl text-center text-base text-rose-950/75 sm:text-lg">
+              Six quick steps, in this order.
+            </p>
+            <StepsReveal />
+            <ol className="mt-12 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
               {STEPS.map((s, i) => (
-                <li key={s.n} className="relative flex flex-col items-center text-center">
-                  {/* Dotted line from this number to the next one (wide screens only). */}
-                  {i < STEPS.length - 1 && (
+                <li key={s.n} data-step className="relative flex flex-col items-center text-center">
+                  {/* Dotted line from this number to the next one: 3 per row on lg, all six in one row on xl. */}
+                  {i % 3 !== 2 && (
                     <span
-                      className="pointer-events-none absolute left-[calc(50%+1.875rem)] top-[1.375rem] hidden w-[calc(100%-2.5rem)] border-t-2 border-dashed border-rose-300 lg:block"
+                      className="step-string pointer-events-none absolute left-[calc(50%+1.875rem)] top-[1.375rem] hidden w-[calc(100%-2.5rem)] border-t-2 border-dashed border-rose-300 lg:block xl:hidden"
                       aria-hidden="true"
                     />
                   )}
-                  <span className="relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-rose-500 font-[family-name:var(--font-ui)] text-xl font-bold text-white shadow-[0_4px_0_#b8164f]">
+                  {i < STEPS.length - 1 && (
+                    <span
+                      className="step-string pointer-events-none absolute left-[calc(50%+1.875rem)] top-[1.375rem] hidden w-[calc(100%-2.5rem)] border-t-2 border-dashed border-rose-300 xl:block"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {/* The number is a pin: the dotted line is the string through the pins, and each card hangs from its pin. */}
+                  <span className="step-pin relative z-10 flex h-11 w-11 items-center justify-center rounded-full bg-rose-500 font-[family-name:var(--font-ui)] text-xl font-bold text-white ring-2 ring-white shadow-[0_4px_0_#b8164f,0_10px_14px_-4px_rgba(190,18,60,0.55)]">
                     {s.n}
                   </span>
-                  <div className="mt-4 w-full flex-1 rounded-3xl bg-white/80 px-5 pb-6 pt-5 ring-1 ring-rose-200/70">
-                    <h3 className="font-[family-name:var(--font-ui)] text-xl font-semibold text-rose-900">{s.title}</h3>
+                  <div
+                    className={`step-card -mt-2 w-full flex-1 origin-top rounded-3xl bg-gradient-to-b from-white to-rose-50 px-4 pb-6 ring-1 ring-rose-200 shadow-[0_5px_0_#f9c5d8,0_20px_30px_-16px_rgba(190,18,60,0.4)] ${i % 2 === 0 ? "-rotate-[1.5deg]" : "rotate-[1.5deg]"}`}
+                    style={{ paddingTop: "2.75rem", "--sw": i % 2 === 0 ? "-5deg" : "5deg" }}
+                  >
+                    <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-rose-50 text-rose-500 shadow-[0_3px_0_#f9c5d8] ring-1 ring-rose-200">
+                      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        {ICONS[s.icon]}
+                      </svg>
+                    </span>
+                    <h3 className="mt-3 font-[family-name:var(--font-ui)] text-xl font-semibold text-rose-900">{s.title}</h3>
                     <p className="mt-2 text-sm leading-relaxed text-rose-950/80">{s.text}</p>
                   </div>
                 </li>
