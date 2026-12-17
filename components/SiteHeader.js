@@ -18,7 +18,9 @@ export default function SiteHeader() {
       >
         <Link href="/" className="flex min-w-0 items-center gap-2" aria-label={`${SITE_NAME} home`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white ring-1 ring-rose-200 shadow-[0_2px_0_#f9c5d8]">
+            <img src="/logo.png" alt="" width={28} height={28} className="h-7 w-7" />
+          </span>
           <span className="truncate font-[family-name:var(--font-ui)] text-lg font-semibold text-rose-900">{SITE_NAME}</span>
         </Link>
 

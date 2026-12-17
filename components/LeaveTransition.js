@@ -49,7 +49,9 @@ export default function LeaveTransition() {
   return (
     <div className="leave-loader" aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.png" alt="" width={56} height={56} className="h-14 w-14 drop-shadow-md" />
+      <span className="leave-loader-logo grid h-20 w-20 place-items-center rounded-full bg-white shadow-[0_10px_30px_-8px_rgba(190,24,88,0.35)] ring-1 ring-rose-100">
+        <img src="/logo.png" alt="" width={56} height={56} className="h-14 w-14" />
+      </span>
     </div>
   );
 }

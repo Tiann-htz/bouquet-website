@@ -26,7 +26,9 @@ export default function SiteFooter() {
         <div className="max-w-xs">
           <Link href="/" className="flex items-center gap-2" aria-label={`${SITE_NAME} home`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="" width={32} height={32} className="h-8 w-8" />
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white ring-1 ring-rose-200 shadow-[0_2px_0_#f9c5d8]">
+              <img src="/logo.png" alt="" width={28} height={28} className="h-7 w-7" />
+            </span>
             <span className="font-[family-name:var(--font-ui)] text-lg font-semibold text-rose-900">{SITE_NAME}</span>
           </Link>
           <p className="mt-3 text-sm leading-relaxed text-rose-950/70">

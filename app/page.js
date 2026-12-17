@@ -89,7 +89,9 @@ export default function Home() {
                 <span className="hero-pop block">
                   <span className="hero-bob block">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/logo.png" alt="" width={72} height={72} className="h-16 w-16 drop-shadow-md sm:h-[4.5rem] sm:w-[4.5rem]" />
+                    <span className="grid h-20 w-20 place-items-center rounded-full bg-white shadow-[0_10px_30px_-8px_rgba(190,24,88,0.35)] ring-1 ring-rose-100 sm:h-24 sm:w-24">
+                      <img src="/logo.png" alt="" width={72} height={72} className="h-14 w-14 sm:h-16 sm:w-16" />
+                    </span>
                   </span>
                 </span>
                 <p className="hero-fade flex items-center gap-3 font-[family-name:var(--font-ui)] text-sm font-semibold uppercase tracking-[0.32em] text-rose-700 sm:text-base" style={{ "--d": "0.15s" }}>

@@ -187,7 +187,7 @@ html.is-leaving .leave-loader {
   opacity: 1;
   transition: opacity 0.3s ease 0.55s;
 }
-html.is-leaving .leave-loader img {
+html.is-leaving .leave-loader-logo {
   animation: leave-pulse 1.1s ease-in-out 0.55s infinite alternate;
 }
 @keyframes leave-pulse {
