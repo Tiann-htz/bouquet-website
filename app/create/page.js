@@ -1,9 +1,10 @@
 "use client";
 import { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
-import { Camera, Check, CircleCheck, Copy, Download, ExternalLink, Info, LoaderCircle, Mail, Music, Share2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, Copy, Download, ExternalLink, Info, LoaderCircle, Mail, Music, Share2, VolumeX, X } from "lucide-react";
 import Image from "next/image";
 import Button3D from "@/components/Button3D";
+import { SITE_NAME } from "@/lib/site";
 import { qrSvg } from "@/lib/qrStyle";
 import { motion, useReducedMotion } from "framer-motion";
 import ClientBouquet from "@/components/ClientBouquet";
@@ -16,7 +17,6 @@ import VoiceRecorder from "@/components/VoiceRecorder";
 import { FlowerThumb, FillerThumb, WrapperThumb, RibbonThumb } from "@/components/PartThumbs";
 import { MAX_PHOTOS } from "@/lib/sanitize";
 import { encodeBouquet } from "@/lib/encode";
-import { SITE_NAME } from "@/lib/site";
 import {
   FLOWER_TYPES,
   FLOWER_COLORS,
@@ -48,7 +48,7 @@ function Section({ title, hint, className = "", footer, bare, children }) {
       )}
       {hint && <p className="mt-0.5 text-sm text-rose-900/70">{hint}</p>}
       <div className={`${title || hint ? "mt-3 " : ""}flex flex-col gap-3`}>{children}</div>
-      {footer && <div className="mt-4 hidden border-t border-rose-200/70 pt-4 md:block">{footer}</div>}
+      {footer && <div className="mt-4 border-t border-rose-200/70 pt-4">{footer}</div>}
     </div>
   );
 }
@@ -259,7 +259,8 @@ export default function CreatePage() {
   // Next / Back walk through the parts of the Bouquet step first, then move to the next / previous step.
   const lastPart = PARTS.length - 1;
   const partOk = !(step === 0 && ((part === 0 && !wrapperPicked) || (part === 1 && data.flowers.length < MIN_FLOWERS)));
-  const canNext = partOk && stepDone[step];
+  // Inside the Bouquet step, Next only checks the part you are on (wrapper, then 3+ flowers). The whole step is checked on its last part.
+  const canNext = partOk && (step === 0 && part < lastPart ? true : stepDone[step]);
   function nextClick() {
     if (step === 0 && part < lastPart) {
       setDir(1);
@@ -428,17 +429,19 @@ export default function CreatePage() {
     `A bouquet for you${data.from ? " from " + data.from : ""}`
   )}&body=${encodeURIComponent(`${data.to ? "Hi " + data.to + ",\n\n" : ""}I made something for you: ${link}`)}`;
 
-  // Same Back / Next buttons, placed inside the card on desktop (phones keep the fixed bar at the bottom).
+  // Back / Next buttons, attached to the bottom of each section card on every screen size.
   const navRow = (
     <div className="flex justify-between">
       {(step > 0 || part > 0) && (
         <Button3D variant="white" onClick={backClick}>
+          <ArrowLeft aria-hidden="true" />
           Back
         </Button3D>
       )}
       {step < LAST && (
         <Button3D onClick={nextClick} disabled={!canNext} className="ml-auto">
           Next
+          <ArrowRight aria-hidden="true" />
         </Button3D>
       )}
     </div>
@@ -455,15 +458,15 @@ export default function CreatePage() {
   } md:sticky md:top-6 md:z-auto md:mx-0 md:block md:self-start md:bg-transparent md:p-0`;
 
   return (
-    <main className="mx-auto max-w-[96rem] overflow-x-clip px-4 pb-28 pt-5 sm:px-6 md:pb-4">
+    <main className="mx-auto max-w-[96rem] overflow-x-clip px-4 pb-6 pt-5 sm:px-6 md:pb-4">
       <header className="mb-5 flex items-center justify-between gap-3">
-        <Link href="/" className="flex items-center gap-2">
-          <Image src="/logo.png" alt="" width={36} height={36} className="h-9 w-9" />
-          <span className="font-[family-name:var(--font-ui)] text-lg font-semibold text-rose-900 sm:text-xl">{SITE_NAME}</span>
+        <Link href="/" className="flex items-center gap-2" aria-label={`${SITE_NAME} home`}>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white shadow-[0_2px_0_#f9c5d8] ring-1 ring-rose-200">
+            <Image src="/logo.png" alt="" width={28} height={28} className="h-7 w-7" />
+          </span>
+          <span className="font-[family-name:var(--font-ui)] text-sm font-semibold leading-tight text-rose-900 sm:text-base">{SITE_NAME}</span>
         </Link>
-        <span className="rounded-full bg-white/80 px-3 py-1 font-[family-name:var(--font-ui)] text-sm font-medium text-rose-800 ring-1 ring-rose-200">
-          Step {step + 1} of {STEPS.length}
-        </span>
+        <h1 className="font-[family-name:var(--font-brush)] text-3xl leading-none text-rose-600 [text-shadow:0_2px_0_#f9c5d8] sm:text-4xl">Create</h1>
       </header>
 
       <nav aria-label="Steps" className="mb-6 md:mb-4">
@@ -495,10 +498,10 @@ export default function CreatePage() {
         </ol>
       </nav>
 
-      <div className="grid gap-5 md:grid-cols-[minmax(17rem,28rem)_minmax(0,1fr)] md:gap-8 xl:gap-10">
+      <div className="grid gap-5 md:grid-cols-[minmax(18rem,32rem)_minmax(0,1fr)] md:gap-8 xl:gap-10">
         {/* Live preview: compact and sticky on phones, big on desktop */}
         <div className={previewWrap}>
-          <div className="relative mx-auto h-[32svh] w-[calc(32svh*0.6)] overflow-hidden rounded-3xl shadow-sm md:aspect-[3/4] md:h-auto md:w-[min(100%,calc((100svh-7rem)*0.75))]">
+          <div className="relative mx-auto h-[32svh] w-[min(100%,calc(32svh*0.8))] overflow-hidden rounded-3xl shadow-sm md:aspect-[4/5] md:h-auto md:w-[min(100%,calc((100svh-7rem)*0.8))]">
             <div className="absolute inset-0">
               <Background id={bgDef.id} color={bgColor} uid="create-prev" layout="mobile" animate />
             </div>
@@ -1080,22 +1083,6 @@ export default function CreatePage() {
             </>
           )}
         </motion.div>
-
-          {/* Back / Next: pinned to the bottom on phones so Next is always in reach */}
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rose-200/70 bg-white/[0.97] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
-            <div className="mx-auto flex max-w-5xl justify-between md:max-w-none">
-              {(step > 0 || part > 0) && (
-                <Button3D variant="white" onClick={backClick}>
-                  Back
-                </Button3D>
-              )}
-              {step < LAST && (
-                <Button3D onClick={nextClick} disabled={!canNext} className="ml-auto">
-                  Next
-                </Button3D>
-              )}
-            </div>
-          </div>
         </section>
       </div>
     </main>
