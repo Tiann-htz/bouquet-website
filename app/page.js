@@ -6,6 +6,7 @@ import Button3D from "@/components/Button3D";
 import Faq from "@/components/Faq";
 import ContactForm from "@/components/ContactForm";
 import StepsReveal from "@/components/StepsReveal";
+import LeaveTransition from "@/components/LeaveTransition";
 import { CONTACT_EMAIL } from "@/lib/site";
 
 // The same six steps, in the same order and with the same names, as the tabs on /create (see STEPS in app/create/page.js).
@@ -70,11 +71,12 @@ const TITLE = "font-[family-name:var(--font-brush)] text-3xl text-rose-600 sm:te
 export default function Home() {
   return (
     <>
+      <LeaveTransition />
       <div className="fixed inset-0 z-0" aria-hidden="true">
         <Background id="softpink" uid="home-bg" layout="auto" />
       </div>
 
-      <div className="relative z-10 flex min-h-[100svh] flex-col">
+      <div className="landing-content relative z-10 flex min-h-[100svh] flex-col">
         <main className="mx-auto w-full max-w-6xl flex-1 px-5">
           {/* Hero fills the first screen, so the next section only shows after scrolling. */}
           <section className="relative flex min-h-[100svh] items-center justify-center py-16">

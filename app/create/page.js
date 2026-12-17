@@ -231,9 +231,25 @@ export default function CreatePage() {
   }, [link, data.email]);
 
 
+  // Which steps are finished. Look and Music always have a valid choice (defaults / "none"), so they never block.
+  // The Letter step needs a written letter or a voice message; Names needs both "To" and "From" (email stays optional).
+  const stepDone = [
+    wrapperPicked && data.flowers.length >= MIN_FLOWERS,
+    data.letter.trim().length > 0 || !!data.voice,
+    data.to.trim().length > 0 && data.from.trim().length > 0,
+    true,
+    true,
+    true,
+  ];
+  // The furthest step that can be opened: the first unfinished step, or the last step when everything required is done.
+  // Going back is always allowed. Going forward never jumps past an unfinished step.
+  let maxStep = 0;
+  while (maxStep < LAST && stepDone[maxStep]) maxStep++;
+
   // go to a step: stop any music preview and start at the top of the new step
   function goTo(i) {
     const next = Math.min(LAST, Math.max(0, i));
+    if (next > Math.max(maxStep, step)) return; // locked: an earlier required step is not finished yet
     if (next !== 4) audioRef.current?.pause();
     setDir(next >= step ? 1 : -1); // slide direction of the step transition
     setStep(next);
@@ -242,7 +258,8 @@ export default function CreatePage() {
 
   // Next / Back walk through the parts of the Bouquet step first, then move to the next / previous step.
   const lastPart = PARTS.length - 1;
-  const canNext = !(step === 0 && ((part === 0 && !wrapperPicked) || (part === 1 && data.flowers.length < MIN_FLOWERS)));
+  const partOk = !(step === 0 && ((part === 0 && !wrapperPicked) || (part === 1 && data.flowers.length < MIN_FLOWERS)));
+  const canNext = partOk && stepDone[step];
   function nextClick() {
     if (step === 0 && part < lastPart) {
       setDir(1);
@@ -455,9 +472,10 @@ export default function CreatePage() {
             <li key={s} className="flex-1">
               <button
                 onClick={() => goTo(i)}
+                disabled={i > Math.max(maxStep, step)}
                 aria-current={i === step ? "step" : undefined}
                 aria-label={`Step ${i + 1}: ${s}`}
-                className="-my-2 w-full py-3 text-left"
+                className="-my-2 w-full py-3 text-left disabled:cursor-not-allowed"
               >
                 <span
                   className={`block h-2.5 rounded-full transition-colors duration-300 ${
