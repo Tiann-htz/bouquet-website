@@ -67,7 +67,7 @@ function tiltOf(i, pos) {
 // Turning the page: the top card swipes off to the left, then slides in behind the pile. Tapping the card, swiping or
 // dragging it, the arrows, the dots and the left/right keys all do it. Swiping right, or the back arrow, brings the
 // last card back to the top.
-export default function LetterPages({ children }) {
+export default function LetterPages({ children, onFinish }) {
   const flowRef = useRef(null); // the text flow of the first card, used to count the pages
   const busy = useRef(false);
   const timers = useRef([]);
@@ -315,6 +315,11 @@ export default function LetterPages({ children }) {
     if (pages < 2) return;
     if (e.target instanceof HTMLElement && e.target.closest("audio, button, a, input")) return;
     if (window.getSelection?.()?.toString()) return;
+    // the last page has been read: a tap closes the letter instead of starting over from the first page
+    if (front === pages - 1 && onFinish) {
+      if (!busy.current) onFinish();
+      return;
+    }
     next();
   }
 

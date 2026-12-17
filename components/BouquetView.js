@@ -451,7 +451,7 @@ function LetterViewer({ data, tier, origin, audioRef, onClose }) {
         >
           <X size={20} aria-hidden="true" />
         </button>
-        <LetterPages>
+        <LetterPages onFinish={onClose}>
           {data.to && <p className="font-[family-name:var(--font-letter)] text-[clamp(1.5rem,9cqw,2.25rem)] leading-[1.4] text-balance"><LetterWrite>Dear {data.to},</LetterWrite></p>}
           {data.letter?.trim() && (
             <p className="mt-3 whitespace-pre-wrap font-[family-name:var(--font-letter)] text-[clamp(1.25rem,7.6cqw,1.875rem)] leading-[1.55]"><LetterWrite>{data.letter}</LetterWrite></p>
