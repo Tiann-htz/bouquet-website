@@ -3,10 +3,6 @@ import { memo, useEffect, useId, useMemo, useState } from "react";
 
 import FullFlower from "@/components/flowers/FullFlower";
 import { FILLER_IMAGES } from "@/lib/fillerImages";
-import Teddy from "@/components/Teddy";
-import Cat from "@/components/Cat";
-import Bear from "@/components/Bear";
-import Otter from "@/components/Otter";
 import { HeartSticker } from "@/components/Hearts";
 import { WrapperDefs, WrapperBack, WrapperFront, Bow } from "@/components/Wrapper";
 
@@ -48,8 +44,19 @@ function fitSlot(slot, style) {
 const VARIANTS = ["gentle", "s", "right", "left"];
 const GATHER = [150, 305];
 
-const ANIMALS = { teddy: Teddy, cat: Cat, bear: Bear, otter: Otter };
-export const EXTRAS = ["none", "teddy", "cat", "bear", "otter"];
+// Extras are sticker PNGs in public/extras (made by scripts/make-extras.mjs). w/h = pixel size of each PNG; drawn 120 tall beside the bouquet.
+export const EXTRA_IMAGES = {
+  teddy: { src: "/extras/teddy.png", w: 533, h: 640 },
+  cat: { src: "/extras/cat.png", w: 541, h: 640 },
+  otter: { src: "/extras/otter.png", w: 538, h: 640 },
+  bunny: { src: "/extras/bunny.png", w: 452, h: 640 },
+  duckling: { src: "/extras/duckling.png", w: 478, h: 640 },
+  corgi: { src: "/extras/corgi.png", w: 483, h: 640 },
+  capybara: { src: "/extras/capybara.png", w: 515, h: 640 },
+};
+export const EXTRAS = ["none", ...Object.keys(EXTRA_IMAGES)];
+const EXTRA_X = 292; // center of the sticker beside the bouquet
+const EXTRA_GROUND = 376; // y of the ground shadow (just under the sticker's feet)
 
 export const FILLER_TYPES = [
   { id: "babysbreath", label: "Baby's Breath" },
@@ -122,9 +129,25 @@ function Bouquet({
       variant: VARIANTS[i % VARIANTS.length],
     }));
     const headOrder = [...items].sort((a, c) => a.slot.y - c.slot.y);
-    const Animal = ANIMALS[extra];
+    const Animal = EXTRA_IMAGES[extra];
     const W = Animal ? 345 : 300;
     const H = 400;
+
+    // Extra (animal sticker): a soft ground shadow + the PNG. Static bouquet (/create): both sit inside the one SVG and "hop in" when
+    // chosen (key={extra} restarts the animation on every change). Animated bouquet (/view): they get their own layers, see below.
+    const extraShadowEl = Animal ? (
+      <ellipse cx={EXTRA_X} cy={EXTRA_GROUND} rx={(120 * Animal.w) / Animal.h / 2.4} ry={5.5} fill="#5a2d3a" fillOpacity={0.24} />
+    ) : null;
+    const extraImgEl = Animal ? (
+      <image
+        href={Animal.src}
+        x={EXTRA_X - (120 * Animal.w) / Animal.h / 2}
+        y={262}
+        width={(120 * Animal.w) / Animal.h}
+        height={120}
+        decoding="async"
+      />
+    ) : null;
 
     const defs = (
       <defs>
@@ -197,18 +220,23 @@ function Bouquet({
             </g>
           ))}
 
-        {Animal && (
-          <g transform="translate(278 368) scale(0.5)">
-            <Animal heart />
-          </g>
+        {!animate && Animal && (
+          <>
+            <g key={`xs${extra}`} className="extra-shadow">
+              {extraShadowEl}
+            </g>
+            <g key={`xp${extra}`} className="extra-pop">
+              {extraImgEl}
+            </g>
+          </>
         )}
       </>
     );
 
-    return { W, H, defs, wrapperBack, hasFillers: fillerIds.length > 0, fillerFit, fl, stems, headOrder, headEls, front };
-  }, [flowers, wrapper, wrapperStyle, ribbon, ribbonStyle, extra, hearts, fillers, showWrapper, showBow, uid]);
+    return { W, H, defs, wrapperBack, hasFillers: fillerIds.length > 0, fillerFit, fl, stems, headOrder, headEls, front, extraShadowEl, extraImgEl };
+  }, [flowers, wrapper, wrapperStyle, ribbon, ribbonStyle, extra, hearts, fillers, showWrapper, showBow, uid, animate]);
 
-  const { W, H, defs, wrapperBack, hasFillers, fillerFit, fl, stems, headOrder, headEls, front } = b;
+  const { W, H, defs, wrapperBack, hasFillers, fillerFit, fl, stems, headOrder, headEls, front, extraShadowEl, extraImgEl } = b;
   const viewBox = crop || `0 0 ${W} ${H}`;
 
   // wrapper back + fillers + stems: all of it sits UNDER the flower heads
@@ -273,6 +301,28 @@ function Bouquet({
       <svg viewBox={viewBox} className={layer} aria-hidden="true">
         {on(8) && front}
       </svg>
+      {/* The extra (animal) has its own two compositor layers: the shadow and the sticker. They wait (invisible) until the bloom plays,
+          then hop in AFTER the flowers (see .extra-wait in globals.css) and keep a slow idle wiggle. */}
+      {on(8) && extraImgEl && (
+        <>
+          <div
+            className="extra-shadow extra-wait pointer-events-none absolute inset-0"
+            style={{ transformOrigin: `${(EXTRA_X / W) * 100}% ${(EXTRA_GROUND / H) * 100}%` }}
+          >
+            <svg viewBox={viewBox} className={layer} aria-hidden="true">
+              {extraShadowEl}
+            </svg>
+          </div>
+          <div
+            className="extra-pop extra-wait pointer-events-none absolute inset-0"
+            style={{ transformOrigin: `${(EXTRA_X / W) * 100}% ${((EXTRA_GROUND + 6) / H) * 100}%` }}
+          >
+            <svg viewBox={viewBox} className={layer} aria-hidden="true">
+              {extraImgEl}
+            </svg>
+          </div>
+        </>
+      )}
     </div>
   );
 }

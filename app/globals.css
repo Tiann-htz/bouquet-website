@@ -470,3 +470,68 @@ body.photo-open .eq-bar {
 @media (prefers-reduced-motion: reduce) {
   .page-in { animation: none; }
 }
+
+/* Extras (animal sticker beside the bouquet).
+   Intro: a little hop. It drops in, squashes on landing, rebounds once and settles. The ground shadow shrinks and grows with the hop.
+   /create (static SVG): plays once right when the extra is chosen.
+   /view (animated): .extra-wait layers stay invisible until the bouquet gets .bloom-play, then hop in after the last flower
+   (--extra-delay) and keep a slow, tiny idle wiggle (transform only, on its own layer, so it costs almost nothing). */
+.extra-pop,
+.extra-shadow {
+  transform-box: fill-box;
+}
+.extra-pop {
+  transform-origin: 50% 100%;
+  animation: extra-hop 0.95s cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+.extra-shadow {
+  transform-origin: 50% 50%;
+  animation: extra-shadow-in 0.95s ease-out both;
+}
+.extra-wait {
+  opacity: 0.01;
+  will-change: transform, opacity;
+}
+.bloom-play .extra-pop.extra-wait {
+  animation:
+    extra-hop 0.95s cubic-bezier(0.3, 0.7, 0.4, 1) var(--extra-delay, 1.9s) both,
+    extra-wiggle 3.8s ease-in-out calc(var(--extra-delay, 1.9s) + 1s) infinite;
+}
+.bloom-play .extra-shadow.extra-wait {
+  animation:
+    extra-shadow-in 0.95s ease-out var(--extra-delay, 1.9s) both,
+    extra-shadow-pulse 3.8s ease-in-out calc(var(--extra-delay, 1.9s) + 1s) infinite;
+}
+@keyframes extra-hop {
+  0% { opacity: 0; transform: translate3d(0, -34px, 0) scale(0.7); }
+  38% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.14, 0.84); }
+  58% { transform: translate3d(0, -10px, 0) scale(0.96, 1.06); }
+  76% { transform: translate3d(0, 0, 0) scale(1.04, 0.96); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes extra-shadow-in {
+  0% { opacity: 0; transform: scale(0.3); }
+  38% { opacity: 1; transform: scale(1.18); }
+  58% { transform: scale(0.8); }
+  76% { transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes extra-wiggle {
+  0%, 100% { transform: rotate(-1.2deg) scale(1, 1); }
+  50% { transform: rotate(1.2deg) scale(0.99, 1.03); }
+}
+@keyframes extra-shadow-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.93); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .extra-pop,
+  .extra-shadow,
+  .bloom-play .extra-pop.extra-wait,
+  .bloom-play .extra-shadow.extra-wait {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+  .extra-wait { opacity: 1; will-change: auto; }
+}

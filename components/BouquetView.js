@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, MotionConfig, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
-import Bouquet from "@/components/Bouquet";
+import Bouquet, { EXTRA_IMAGES } from "@/components/Bouquet";
 import AnimatedEnvelope from "@/components/AnimatedEnvelope";
 import { Background, BACKGROUNDS } from "@/components/Backgrounds";
 import LetterPages, { LetterWrite } from "@/components/LetterPages";
@@ -49,6 +49,10 @@ function ViewInner({ data }) {
   const [tier, setTier] = useState(detectTier); // how heavy the animations may be on this device: "low" | "mid" | "high" (see lib/perf.js)
   const lite = tier === "low"; // lightest version: still background, the bouquet is one single layer, simple photos
   const hasData = data !== undefined && data !== null;
+  // An extra (animal sticker) stands at the bottom right of the bouquet, which is where the mini envelope normally sits. So with an
+  // extra the envelope moves to the other side: bottom left of the bouquet on desktop, bottom middle (below the wrapper) on a phone,
+  // and the photos use their own slot sets (see EXTRA_SLOTS) that leave both bottom spots free.
+  const hasExtra = !!(data?.extra && EXTRA_IMAGES[data.extra]);
   // fillers are now transparent PNGs (see Bouquet.js), so every tier shows all of them
   const shownFillers = data?.fillers ?? true;
   // A short CPU speed test once the page has shown: a slow phone is moved to a lighter tier (it only ever goes down).
@@ -281,7 +285,7 @@ function ViewInner({ data }) {
                   </div>
                   )}
                 </div>
-                {giftMounted && data.photos?.length > 0 && <PolaroidPhotos photos={data.photos} show={showLetter} tier={tier} />}
+                {giftMounted && data.photos?.length > 0 && <PolaroidPhotos photos={data.photos} show={showLetter} tier={tier} hasExtra={hasExtra} />}
                 {showLetter && (
                   <button
                     ref={miniRef}
@@ -291,7 +295,9 @@ function ViewInner({ data }) {
                     tabIndex={letterOpen ? -1 : 0}
                     // miniHidden = the letter is picked up from here: it stays hidden until the letter has shrunk back onto it
                     style={{ visibility: miniHidden ? "hidden" : undefined }}
-                    className={`absolute bottom-[21%] left-[62%] z-30 w-[20%] rotate-6 md:bottom-[3%] md:left-[61%] md:w-[19%] cursor-pointer drop-shadow-md transition-[scale,translate,rotate] duration-300 ease-out hover:-translate-y-1 hover:rotate-2 hover:scale-110 active:scale-95 ${
+                    className={`absolute ${
+                      hasExtra ? "bottom-[22%] left-[7%] md:bottom-[11%] md:left-[9%]" : "bottom-[21%] left-[62%] md:bottom-[3%] md:left-[61%]"
+                    } z-30 w-[20%] rotate-6 md:w-[19%] cursor-pointer drop-shadow-md transition-[scale,translate,rotate] duration-300 ease-out hover:-translate-y-1 hover:rotate-2 hover:scale-110 active:scale-95 ${
                       letterOpen ? "pointer-events-none" : ""
                     }`}
                   >
@@ -502,6 +508,45 @@ const POLAROID_SLOTS = {
   ],
 };
 
+// The same slots when the bouquet has an extra: it stands bottom right and the mini envelope sits bottom left (desktop) or bottom
+// middle (phone), so the photos stay in the top band and the sides, and (phone) the two bottom corners.
+const EXTRA_SLOTS = {
+  1: [{ x: 15, y: 30, r: -5, w: 30 }],
+  2: [
+    { x: 16, y: 26, r: -6, w: 26 },
+    { x: 85, y: 30, r: 5, w: 26 },
+  ],
+  3: [
+    { x: 16, y: 24, r: -6, w: 24 },
+    { x: 85, y: 26, r: 5, w: 24 },
+    { x: 10, y: 51, r: 3, w: 22 },
+  ],
+  4: [
+    { x: 15, y: 20, r: -6, w: 22 },
+    { x: 85, y: 19, r: 5, w: 22 },
+    { x: 10, y: 51, r: 3, w: 22 },
+    { x: 90, y: 47, r: -5, w: 19 },
+  ],
+};
+const EXTRA_PHONE_SLOTS = {
+  1: [{ x: 25, y: 13, r: -5, w: 34 }],
+  2: [
+    { x: 25, y: 13, r: -5, w: 29 },
+    { x: 76, y: 15, r: 5, w: 29 },
+  ],
+  3: [
+    { x: 24, y: 12, r: -6, w: 27 },
+    { x: 77, y: 17, r: 5, w: 27 },
+    { x: 15, y: 94, r: 3, w: 22 },
+  ],
+  4: [
+    { x: 24, y: 12, r: -6, w: 25 },
+    { x: 77, y: 17, r: 5, w: 25 },
+    { x: 15, y: 94, r: 4, w: 22 },
+    { x: 86, y: 94, r: -5, w: 22 },
+  ],
+};
+
 // Phone layout: the stage is taller than wide (1.45), the bouquet fills the middle, the photos use the bands above and below.
 // y is in % of the stage HEIGHT here; the bottom right belongs to the mini envelope (it sits at x 62-82%, y 69-79%).
 // 2 photos sit on a diagonal (top right + bottom left) instead of stacking in one column, and the 3 and 4 layouts grow
@@ -534,7 +579,7 @@ const PHOTO_SHARE = 0.88;
 const FRAME_EXTRA = 0.26;
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
-function PolaroidPhotos({ photos, show, tier }) {
+function PolaroidPhotos({ photos, show, tier, hasExtra }) {
   const list = photos.slice(0, 4);
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches);
   useEffect(() => {
@@ -544,7 +589,7 @@ function PolaroidPhotos({ photos, show, tier }) {
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
-  const slots = (phone ? PHONE_SLOTS : POLAROID_SLOTS)[list.length];
+  const slots = (hasExtra ? (phone ? EXTRA_PHONE_SLOTS : EXTRA_SLOTS) : phone ? PHONE_SLOTS : POLAROID_SLOTS)[list.length];
   const aspect = phone ? PHONE_ASPECT : 1;
   const [ratios, setRatios] = useState({}); // photo url -> width / height of the real photo
   const [openIndex, setOpenIndex] = useState(null); // which photo is enlarged

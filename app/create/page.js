@@ -688,16 +688,12 @@ export default function CreatePage() {
                 <Section title="Extras" className={`lg:col-span-2 ${part === 4 ? "" : "hidden"}`} footer={navRow}>
                   <p className="text-sm text-rose-900/70">Beside the bouquet</p>
                   <div className="flex flex-wrap gap-2">
-                    {[["none", "None"], ["teddy", "Teddy bear"], ["cat", "Cat"], ["bear", "Bear"], ["otter", "Otter"]].map(([id, label]) => (
+                    {[["none", "None"], ["teddy", "Teddy bear"], ["cat", "Cat"], ["otter", "Otter"], ["bunny", "Bunny"], ["duckling", "Duckling"], ["corgi", "Corgi"], ["capybara", "Capybara"]].map(([id, label]) => (
                       <Chip key={id} active={(data.extra || "none") === id} onClick={() => set({ extra: id })}>
                         {label}
                       </Chip>
                     ))}
                   </div>
-                  <label className="flex items-center gap-2 text-sm text-rose-900/80">
-                    <input type="checkbox" checked={!!data.hearts} onChange={(e) => set({ hearts: e.target.checked })} />
-                    Heart stickers on the bouquet
-                  </label>
                 </Section>
               </div>
             </>
