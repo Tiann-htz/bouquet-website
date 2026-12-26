@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, Copy, Download, ExternalLink, Info, LoaderCircle, Mail, Music, Share2, VolumeX, X } from "lucide-react";
+import GiftCard from "@/components/GiftCard";
 import Image from "next/image";
 import Button3D from "@/components/Button3D";
 import { SITE_NAME } from "@/lib/site";
@@ -149,6 +150,7 @@ export default function CreatePage() {
   const reduce = useReducedMotion();
   const [part, setPart] = useState(0); // which part of the Bouquet step is showing
   const [pickType, setPickType] = useState(null); // flower type whose colors are showing (null = none yet)
+  const [selected, setSelected] = useState(null); // index of the placed flower being changed (null = adding new ones)
   const [wrapperPicked, setWrapperPicked] = useState(false); // wrapper colors and the wrapper itself show only after a style is tapped
   const [data, setData] = useState(DEFAULT_BOUQUET);
   const [copied, setCopied] = useState(false);
@@ -284,7 +286,12 @@ export default function CreatePage() {
     set({ flowers: [...data.flowers, { type, color }] });
   }
   function removeFlower(i) {
+    setSelected(null);
     set({ flowers: data.flowers.filter((_, idx) => idx !== i) });
+  }
+  // swap a flower in place, so the others do not move
+  function changeFlower(i, type, color) {
+    set({ flowers: data.flowers.map((f, idx) => (idx === i ? { type, color } : f)) });
   }
   const flowerCount = (type, color) => data.flowers.filter((f) => f.type === type && (color === undefined || f.color === color)).length;
   function removeOne(type, color) {
@@ -508,6 +515,7 @@ export default function CreatePage() {
             <div className="relative flex h-full items-center justify-center p-2 md:p-4">
               <ClientBouquet
                 flowers={data.flowers}
+                highlight={step === 0 && part === 1 && selected !== null ? selected : -1}
                 fillers={fillerIds}
                 wrapper={data.wrapper}
                 wrapperStyle={data.wrapperStyle}
@@ -550,6 +558,34 @@ export default function CreatePage() {
                   footer={navRow}
                   hint={`Tap a flower to add it. Pick ${MIN_FLOWERS} to ${MAX_FLOWERS} (${data.flowers.length}/${MAX_FLOWERS}).`}
                 >
+                  {data.flowers.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <p className="text-sm text-rose-900/70">
+                        In your bouquet: tap one to change it{selected !== null ? ", tap it again when done" : ""}.
+                      </p>
+                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+                        {data.flowers.map((f, i) => (
+                          <Tile
+                            key={i}
+                            label={`${i + 1}`}
+                            ariaLabel={`Select flower ${i + 1}`}
+                            active={selected === i}
+                            onClick={() => {
+                              setSelected(selected === i ? null : i);
+                              setPickType(f.type);
+                            }}
+                          >
+                            <FlowerThumb type={f.type} color={f.color} />
+                          </Tile>
+                        ))}
+                      </div>
+                      {selected !== null && (
+                        <Button3D size="sm" variant="white" className="self-start" onClick={() => removeFlower(selected)}>
+                          Remove flower {selected + 1}
+                        </Button3D>
+                      )}
+                    </div>
+                  )}
                   <div className="grid gap-5 md:grid-cols-[2fr_3fr] md:items-start md:gap-8">
                   <div>
                     <p className="mb-2 text-sm text-rose-900/70">1. Pick a flower</p>
@@ -569,7 +605,11 @@ export default function CreatePage() {
                   </div>
                   <div>
                     <p className="mb-2 text-sm text-rose-900/70">
-                      {pickType ? "2. Tap a color to add it. Tap − to remove one." : "Pick a flower above to see its colors."}
+                      {selected !== null
+                        ? `2. Tap a color to change flower ${selected + 1}. It stays in the same spot.`
+                        : pickType
+                          ? "2. Tap a color to add it. Tap − to remove one."
+                          : "Pick a flower above to see its colors."}
                     </p>
                     {pickType && (
                       <div className="grid grid-cols-3 gap-2.5 2xl:gap-4">
@@ -579,9 +619,9 @@ export default function CreatePage() {
                             <CountTile
                               key={c}
                               label={name}
-                              ariaLabel={`Add ${name}`}
+                              ariaLabel={selected === null ? `Add ${name}` : `Change flower ${selected + 1} to ${name}`}
                               count={flowerCount(pickType, c)}
-                              onClick={() => addFlower(pickType, c)}
+                              onClick={() => (selected === null ? addFlower(pickType, c) : changeFlower(selected, pickType, c))}
                               onMinus={() => removeOne(pickType, c)}
                             >
                               <FlowerThumb type={pickType} color={c} />
@@ -1010,15 +1050,10 @@ export default function CreatePage() {
                           </span>
                         </Button3D>
                       )}
-                      <Button3D size="sm" variant={canShare ? "white" : undefined} onClick={copyLink} disabled={!link}>
+                      <Button3D className="col-span-2" size="sm" variant={canShare ? "white" : undefined} onClick={copyLink} disabled={!link}>
                         <span className="inline-flex items-center justify-center gap-2">
                           {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
                           {copied ? "Copied" : "Copy link"}
-                        </span>
-                      </Button3D>
-                      <Button3D size="sm" variant="white" onClick={downloadQr} disabled={!qrMarkup}>
-                        <span className="inline-flex items-center justify-center gap-2">
-                          <Download size={16} aria-hidden="true" /> Download QR
                         </span>
                       </Button3D>
                     </div>
@@ -1075,6 +1110,7 @@ export default function CreatePage() {
                         : "Your bouquet is saved online, so this short link is all you need to share."}
                   </span>
                 </p>
+                {qrMarkup && <GiftCard bouquet={data} fillers={fillerIds} qrMarkup={qrMarkup} onSaveQr={downloadQr} />}
               </Section>
             </>
           )}

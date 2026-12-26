@@ -94,6 +94,7 @@ function Bouquet({
   crop = null, // optional viewBox string to zoom into one part (picker thumbnails)
   progressive = false, // true = build it step by step (see above); onBuilt() is called when the last step is on screen
   onBuilt,
+  highlight = -1, // index of a flower to ring (static bouquet only)
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [stage, setStage] = useState(progressive ? 0 : LAST_STAGE);
@@ -267,6 +268,12 @@ function Bouquet({
             <g key={`h${it.i}`}>{headEls[it.i]}</g>
           ))}
         {on(8) && front}
+        {/* /create: ring around the flower being changed */}
+        {headOrder
+          .filter((it) => it.i === highlight)
+          .map((it) => (
+            <circle key="hl" cx={it.slot.x} cy={it.slot.y} r={36} fill="none" stroke="#e11d48" strokeWidth={3} strokeDasharray="7 5" />
+          ))}
       </svg>
     );
   }

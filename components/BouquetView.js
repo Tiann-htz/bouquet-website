@@ -489,45 +489,30 @@ function LetterViewer({ data, tier, origin, audioRef, onClose }) {
 // Each slot is a spot inside the square "stage" the bouquet sits in: x/y are the polaroid's center in % of the stage,
 // r is its tilt in degrees and w its width in % of the stage. The slots change with the number of photos, so one photo
 // is bigger, and two or three still look arranged. Nothing stacks into a column, so the page never has to scroll.
+// Desktop: the photos sit at the SIDES of the bouquet, a little outside the square stage (there is free room there, at least
+// 14% of the stage on each side), so they never cover each other or hide behind the flowers.
 const POLAROID_SLOTS = {
-  1: [{ x: 15, y: 79, r: -5, w: 31 }],
+  1: [{ x: 3, y: 55, r: -5, w: 27 }],
   2: [
-    { x: 17, y: 25, r: -6, w: 26 },
-    { x: 83, y: 76, r: 5, w: 26 },
+    { x: 3, y: 30, r: -6, w: 25 },
+    { x: 97, y: 56, r: 5, w: 25 },
   ],
   3: [
-    { x: 16, y: 22, r: -6, w: 24 },
-    { x: 85, y: 42, r: 5, w: 24 },
-    { x: 16, y: 83, r: 3, w: 24 },
+    { x: 3, y: 22, r: -6, w: 23 },
+    { x: 97, y: 36, r: 5, w: 23 },
+    { x: -1, y: 62, r: 3, w: 23 },
   ],
   4: [
-    { x: 15, y: 20, r: -6, w: 23 },
-    { x: 85, y: 25, r: 5, w: 23 },
-    { x: 12, y: 84, r: 4, w: 23 },
-    { x: 85, y: 81, r: -5, w: 23 },
+    { x: 3, y: 22, r: -6, w: 22 },
+    { x: 97, y: 25, r: 5, w: 22 },
+    { x: 1, y: 65, r: 4, w: 22 },
+    { x: 99, y: 66, r: -5, w: 22 },
   ],
 };
 
 // The same slots when the bouquet has an extra: it stands bottom right and the mini envelope sits bottom left (desktop) or bottom
-// middle (phone), so the photos stay in the top band and the sides, and (phone) the two bottom corners.
-const EXTRA_SLOTS = {
-  1: [{ x: 15, y: 30, r: -5, w: 30 }],
-  2: [
-    { x: 16, y: 26, r: -6, w: 26 },
-    { x: 85, y: 30, r: 5, w: 26 },
-  ],
-  3: [
-    { x: 16, y: 24, r: -6, w: 24 },
-    { x: 85, y: 26, r: 5, w: 24 },
-    { x: 10, y: 51, r: 3, w: 22 },
-  ],
-  4: [
-    { x: 15, y: 20, r: -6, w: 22 },
-    { x: 85, y: 19, r: 5, w: 22 },
-    { x: 10, y: 51, r: 3, w: 22 },
-    { x: 90, y: 47, r: -5, w: 19 },
-  ],
-};
+// middle (phone). On desktop the side photos above stay clear of both; on phone the two bottom corners stay free.
+const EXTRA_SLOTS = POLAROID_SLOTS;
 const EXTRA_PHONE_SLOTS = {
   1: [{ x: 25, y: 13, r: -5, w: 34 }],
   2: [
@@ -673,7 +658,8 @@ function Polaroid({ src, index, slot, aspect, tier, show, ratio, onRatio, onOpen
   // size: same area for every shape, then keep the whole frame inside the stage
   const w = slot.w * clamp(Math.sqrt(r), 0.82, 1.18);
   const h = w * (PHOTO_SHARE / r + FRAME_EXTRA);
-  const x = clamp(slot.x, w / 2 + 1, 99 - w / 2);
+  const bleed = aspect === 1 ? 14 : 0; // desktop photos may reach past the stage's sides
+  const x = clamp(slot.x, w / 2 + 1 - bleed, 99 - w / 2 + bleed);
   const hp = h / aspect; // the frame's height in % of the stage height
   const y = clamp(slot.y, hp / 2 + 1, 99 - hp / 2);
   const ready = loaded && show;
