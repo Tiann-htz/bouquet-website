@@ -285,6 +285,11 @@ export default function CreatePage() {
     if (data.flowers.length >= MAX_FLOWERS) return;
     set({ flowers: [...data.flowers, { type, color }] });
   }
+  // tapping a flower in the preview selects it (tap it again to let go)
+  function tapFlower(i) {
+    setSelected(selected === i ? null : i);
+    setPickType(data.flowers[i].type);
+  }
   function removeFlower(i) {
     setSelected(null);
     set({ flowers: data.flowers.filter((_, idx) => idx !== i) });
@@ -516,6 +521,7 @@ export default function CreatePage() {
               <ClientBouquet
                 flowers={data.flowers}
                 highlight={step === 0 && part === 1 && selected !== null ? selected : -1}
+                onFlowerTap={step === 0 && part === 1 ? tapFlower : undefined}
                 fillers={fillerIds}
                 wrapper={data.wrapper}
                 wrapperStyle={data.wrapperStyle}
@@ -559,30 +565,21 @@ export default function CreatePage() {
                   hint={`Tap a flower to add it. Pick ${MIN_FLOWERS} to ${MAX_FLOWERS} (${data.flowers.length}/${MAX_FLOWERS}).`}
                 >
                   {data.flowers.length > 0 && (
-                    <div className="flex flex-col gap-2">
-                      <p className="text-sm text-rose-900/70">
-                        In your bouquet: tap one to change it{selected !== null ? ", tap it again when done" : ""}.
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-rose-50 px-3 py-2">
+                      <p className="text-sm font-semibold text-rose-900" aria-live="polite">
+                        {selected === null
+                          ? "Tip: tap a flower in your bouquet to change it."
+                          : `Flower ${selected + 1} selected. Pick a new flower and color below.`}
                       </p>
-                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-                        {data.flowers.map((f, i) => (
-                          <Tile
-                            key={i}
-                            label={`${i + 1}`}
-                            ariaLabel={`Select flower ${i + 1}`}
-                            active={selected === i}
-                            onClick={() => {
-                              setSelected(selected === i ? null : i);
-                              setPickType(f.type);
-                            }}
-                          >
-                            <FlowerThumb type={f.type} color={f.color} />
-                          </Tile>
-                        ))}
-                      </div>
                       {selected !== null && (
-                        <Button3D size="sm" variant="white" className="self-start" onClick={() => removeFlower(selected)}>
-                          Remove flower {selected + 1}
-                        </Button3D>
+                        <div className="flex gap-2">
+                          <Button3D size="sm" variant="white" onClick={() => removeFlower(selected)}>
+                            Remove
+                          </Button3D>
+                          <Button3D size="sm" onClick={() => setSelected(null)}>
+                            Done
+                          </Button3D>
+                        </div>
                       )}
                     </div>
                   )}

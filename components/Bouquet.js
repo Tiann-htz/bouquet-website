@@ -94,7 +94,8 @@ function Bouquet({
   crop = null, // optional viewBox string to zoom into one part (picker thumbnails)
   progressive = false, // true = build it step by step (see above); onBuilt() is called when the last step is on screen
   onBuilt,
-  highlight = -1, // index of a flower to ring (static bouquet only)
+  highlight = -1, // index of the flower that glows (static bouquet only)
+  onFlowerTap, // makes the flower heads tappable (static bouquet only)
 }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const [stage, setStage] = useState(progressive ? 0 : LAST_STAGE);
@@ -260,19 +261,37 @@ function Bouquet({
   // Static bouquet (/create, /lab, and the lightest tier): one plain SVG.
   if (!animate) {
     return (
-      <svg viewBox={viewBox} className={className} role="img" aria-label="Bouquet">
+      <svg viewBox={viewBox} className={className} role={onFlowerTap ? "group" : "img"} aria-label="Bouquet">
         {defs}
         {back}
         {on(7) &&
           headOrder.map((it) => (
-            <g key={`h${it.i}`}>{headEls[it.i]}</g>
+            <g key={`h${it.i}`} className={it.i === highlight ? "flower-picked" : undefined}>
+              {headEls[it.i]}
+            </g>
           ))}
         {on(8) && front}
-        {/* /create: ring around the flower being changed */}
-        {headOrder
-          .filter((it) => it.i === highlight)
-          .map((it) => (
-            <circle key="hl" cx={it.slot.x} cy={it.slot.y} r={36} fill="none" stroke="#e11d48" strokeWidth={3} strokeDasharray="7 5" />
+        {onFlowerTap &&
+          headOrder.map((it) => (
+            <circle
+              key={`tap${it.i}`}
+              cx={it.slot.x}
+              cy={it.slot.y}
+              r={32}
+              fill="transparent"
+              role="button"
+              tabIndex={0}
+              aria-label={`Select flower ${it.i + 1}`}
+              aria-pressed={it.i === highlight}
+              className="flower-tap"
+              onClick={() => onFlowerTap(it.i)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onFlowerTap(it.i);
+                }
+              }}
+            />
           ))}
       </svg>
     );
